@@ -21,7 +21,7 @@ function online(ok){$('net').hidden=ok}
 function refresh(){if(key&&who&&!sending)load(function(){if(view==='code'||view==='wait'){go('tables');return}if(view==='tables'||view==='checks'){var y=window.scrollY;show();window.scrollTo(0,y)}})}
 document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});window.addEventListener('online',refresh);window.addEventListener('pageshow',refresh);
 function say(t,bad){$('msg').textContent=t;$('msg').style.color=bad?'#ff7b7b':'#86efac';window.scrollTo(0,0)}
-function load(then){return api({fn:'menu'}).then(function(d){if(d&&d.now)skew=d.now+(d.age||0)*1000-Date.now();if(!d){logout();say('الباسورد غلط',1);return}if(!d.menu){say('الكاشير لسه ماجهزش، جرّب بعد ثواني',1);return}if(ver&&d.ver&&ver!==d.ver){location.reload();return}ver=d.ver||ver;M=d;barApply();paintColor();if(window.OroNative&&watched!==who+key){watched=who+key;OroNative.watch(location.origin,who,key)}$('stale').hidden=!(d.age>20);warn();inbox();attNews();if(then)then()},function(e){if(e!==429&&!M)say('مش واصل للكاشير. اتأكد إنك على واي فاي المحل',1)})}
+function load(then){return api({fn:'menu'}).then(function(d){if(d&&d.now)skew=d.now+(d.age||0)*1000-Date.now();if(!d){logout();say('الباسورد غلط',1);return}if(!d.menu){say('الكاشير لسه ماجهزش، جرّب بعد ثواني',1);return}if(ver&&d.ver&&ver!==d.ver){location.reload();return}ver=d.ver||ver;M=d;toNative();barApply();paintColor();if(window.OroNative&&watched!==who+key){watched=who+key;OroNative.watch(location.origin,who,key)}$('stale').hidden=!(d.age>20);warn();inbox();attNews();if(then)then()},function(e){if(e!==429&&!M)say('مش واصل للكاشير. اتأكد إنك على واي فاي المحل',1)})}
 function start(){view='who';show();fetch('/capi',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"fn":"names"}'}).then(function(r){return r.json()}).then(function(n){names=n;if(view==='who'){show();if(!n.length)say('افتح برنامج الكاشير الأول',1)}},function(){say('مش واصل للكاشير. اتأكد إنك على واي فاي المحل',1)})}
 function logout(){watched='';window.OroNative&&OroNative.stop();lateNow=[];['latePop','lateArm'].forEach(function(i){var e=$(i);e&&e.remove()});$('stale').hidden=true;$('warn').hidden=true;$('pop').hidden=true;cur=0;key='';M=null;cart=[];onote='';put('oro_cap','');start()}
 function login(){key=$('k').value;load(function(){put('oro_cap',key);put('oro_who',who);say('');go('tables')})}
@@ -120,7 +120,7 @@ function play(src){if(voiceOn&&bell&&!bell.paused&&!bell.ended)return;voiceOn=fa
 // ملف صوت حقيقي: بيشتغل على الأيفون حتى وهو على الصامت
 function wav(){var rate=22050,n=Math.floor(rate*1.3),b=new Uint8Array(44+n*2),v=new DataView(b.buffer),txt=function(o,t){for(var i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
  txt(0,'RIFF');v.setUint32(4,36+n*2,true);txt(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);txt(36,'data');v.setUint32(40,n*2,true);
- var notes=[[523.25,0],[659.25,.2],[783.99,.4]];for(var i=0;i<n;i++){var t=i/rate,x=0;for(var k=0;k<3;k++){var d=t-notes[k][1];if(d>0)x+=Math.sin(2*Math.PI*notes[k][0]*d)*Math.exp(-d*4.5)*Math.min(1,d/.03)*.13*volNow()}v.setInt16(44+i*2,x*32767,true)}
+ var notes=[[523.25,0],[659.25,.2],[783.99,.4]];for(var i=0;i<n;i++){var t=i/rate,x=0;for(var k=0;k<3;k++){var d=t-notes[k][1];if(d>0)x+=Math.sin(2*Math.PI*notes[k][0]*d)*Math.exp(-d*4.5)*Math.min(1,d/.03)*.13*volNow()*GAIN}v.setInt16(44+i*2,x*32767,true)}
  var s='';for(i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return 'data:audio/wav;base64,'+btoa(s)}
 function arm(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(unlocked||!window.Audio)return;
  bell=bell||new Audio();if(!bellSrc){bellSrc=wav();bell.src=bellSrc}bell.muted=true;var p=bell.play();if(p)p.then(function(){bell.pause();bell.currentTime=0;bell.muted=false;unlocked=true;var x=$('arm');if(x)x.hidden=true},function(){bell.muted=false})}
@@ -167,16 +167,19 @@ var alarmEl=null,alarmSrc={},alarmMode='',whistleAt=0;
 var TONE={order:{d:16,a:.2,h:0,siren:[[440,0],[554,.13],[440,.42],[554,.55]],whistle:[[440,0],[554,.13],[440,.42],[554,.55],[440,1.1],[554,1.23]]},calm:{d:4,a:.22,siren:[[523,0],[659,.25]],whistle:[[523,0],[659,.25],[523,1],[659,1.25]]},drop:{d:9,a:.3,siren:[[880,0]],whistle:[[880,0],[880,.4]]},bell:{d:3.5,siren:[[784,0],[988,.18],[1175,.36]],whistle:[[1047,0],[784,.35],[1047,1.1],[784,1.45]]},soft:{d:2.5,siren:[[523,0],[659,.3]],whistle:[[659,0],[523,.4],[659,1.2],[523,1.6]]},beep:{d:14,siren:[[1319,0],[1319,.2],[1319,.4]],whistle:[[1568,0],[1568,.25],[1568,1.1],[1568,1.35]]}};
 var myTone={n:'',v:0},toneOpen=false,TNAMES=[['order','مكنة طلبات مكتومة'],['calm','هادي جداً'],['drop','نقطة'],['soft','ناعم'],['bell','جرس'],['beep','تنبيه قصير']];
 try{var sv=JSON.parse(localStorage.getItem('oro_tone'));if(sv)myTone=sv}catch(e){}
-function toneNow(){var n=myTone.n||(M&&M.tone);return TONE[n]?n:'order'}
+// النغمة الأساسية «ناعم»، ومكنة الطلبات بس لو صاحب التليفون اختارها بنفسه
+function toneNow(){var n=myTone.n||(M&&M.tone!=='order'&&M.tone);return TONE[n]?n:'soft'}
+var GAIN=.6,sentTone='',VOLS=[30,50,75,100]
+function volStep(d){var i=0,v=Math.round(volNow()*100);while(i<3&&VOLS[i]<v)i++;pickTone('v',VOLS[Math.max(0,Math.min(3,i+d))])}
 // الصفارة ما تتلغيش: أقل صوت 30
 function volNow(){return Math.max(30,myTone.v||(M&&M.vol)||30)/100}
-function toNative(){window.OroNative&&OroNative.setTone&&OroNative.setTone(TONE[myTone.n]?myTone.n:'',myTone.v?Math.max(30,myTone.v):0)}
+function toNative(){if(!window.OroNative||!OroNative.setTone)return;var v=Math.round(volNow()*100*GAIN),k=toneNow()+v;if(k!==sentTone){sentTone=k;OroNative.setTone(toneNow(),v)}}
 toNative();
 function pickTone(k,v){myTone[k]=v;try{localStorage.setItem('oro_tone',JSON.stringify(myTone))}catch(e){}toNative();unlocked=true;show();ring()}
-function toneBox(){if(!toneOpen)return '<button class="n" style="width:100%;margin-bottom:8px" onclick="toneOpen=true;show()">🎵 غيّر النغمة والصوت</button>';
+function toneBox(){if(!toneOpen){var v=Math.round(volNow()*100),t=TNAMES.filter(function(a){return a[0]===toneNow()})[0];return '<div class="r" style="margin-bottom:8px"><button class="n" style="flex:1;min-height:52px" onclick="volStep(-1)">🔉 أوطى</button><button class="n" style="flex:2;min-height:52px" onclick="toneOpen=true;show()">🎵 '+(t?t[1]:'')+' • '+({30:'واطي',50:'متوسط',75:'عالي',100:'أعلى'}[v]||v)+'</button><button class="n" style="flex:1;min-height:52px" onclick="volStep(1)">🔊 أعلى</button></div>'}
  var b=function(on,act,t){return '<button class="'+(on?'p':'n')+'" style="margin:3px" onclick="'+act+'">'+(on?'✔ ':'')+t+'</button>'};
  return '<div class="c"><b>النغمة على تليفونك (دوس تسمعها)</b><div>'+TNAMES.map(function(a){return b(toneNow()===a[0],"pickTone('n','"+a[0]+"')",a[1])}).join('')+'</div><b>علو الصوت</b><div>'+[[30,'واطي'],[50,'متوسط'],[75,'عالي'],[100,'أعلى حاجة']].map(function(a){return b(Math.round(volNow()*100)===a[0],"pickTone('v',"+a[0]+")",a[1])}).join('')+'</div>'+(window.OroNative&&!OroNative.setTone?'<small style="color:#facc15">نزّل نسخة الابلكيشن الجديدة عشان اختيارك يشتغل والشاشة مقفولة</small>':'')+'<button style="width:100%;margin-top:6px" onclick="toneOpen=false;show()">تمام</button></div>'}
-function toneWav(kind){var name=TONE[toneNow()]?toneNow():'order',g=volNow(),k0=kind+name+g;if(alarmSrc[k0])return alarmSrc[k0];var T=TONE[name],rate=22050,sir=kind==='siren',sec=sir?3.5:2.4,n=Math.floor(rate*sec),b=new Uint8Array(44+n*2),v=new DataView(b.buffer),notes=T[sir?'siren':'whistle'];
+function toneWav(kind){var name=toneNow(),g=volNow()*GAIN,k0=kind+name+g;if(alarmSrc[k0])return alarmSrc[k0];var T=TONE[name],rate=22050,sir=kind==='siren',sec=sir?3.5:2.4,n=Math.floor(rate*sec),b=new Uint8Array(44+n*2),v=new DataView(b.buffer),notes=T[sir?'siren':'whistle'];
  function str(o,t){for(var i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)}str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);
  for(var i=0;i<n;i++){var t=i/rate,x=0;for(var k=0;k<notes.length;k++){var d=t-notes[k][1],w=2*Math.PI*notes[k][0]*d;if(d>0)x+=(Math.sin(w)+(T.h===0?0:.25)*Math.sin(2*w))*Math.exp(-d*T.d)*Math.min(1,d/.015)}v.setInt16(44+i*2,Math.max(-1,Math.min(1,x*(T.a||.35)))*g*32767,true)}
  var bin='';for(var j=0;j<b.length;j+=8192)bin+=String.fromCharCode.apply(null,b.subarray(j,j+8192));return alarmSrc[k0]='data:audio/wav;base64,'+btoa(bin)}
@@ -197,7 +200,7 @@ function readyList(){return M&&key?(M.bar||[]).filter(function(t){return t.done&
 function barAge(t){return Math.max(0,Math.floor((Date.now()+skew-t.at)/1000))}
 function barClock(s){return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
 function what(t){return t.lines.map(function(x){return x.name+' ×'+x.qty}).join('، ')}
-function readyHtml(){return readyList().map(function(t){return '<div class="c" style="border:3px solid #22c55e;background:#06301a"><h3 style="margin:0">🔔 طلب '+esc(t.where)+' جاهز في '+esc(M.stations[t.st])+'</h3><div style="margin:6px 0">'+esc(what(t))+'</div><button class="p" style="width:100%" onclick="barAct(\''+t.id+'\',\'picked\')">✅ استلمت الطلب</button></div>'}).join('')}
+function readyHtml(){return waitBad().map(function(t){var r=t.bad.reply;return '<div class="c" style="border:3px solid #f59e0b;background:#3a2503"><b>'+(r?'💬 رد '+esc(r.by)+' على '+esc(t.where)+': '+badText(r):'⏳ بلغت '+esc(M.stations[t.st])+' إن طلب '+esc(t.where)+' مش جاهز، مستني الرد')+'</b></div>'}).join('')+readyList().map(function(t){if(t.self)return '<div class="c" style="border:3px solid #38bdf8;background:#062a3a"><h3 style="margin:0">💧 هات '+esc(what(t))+' لـ '+esc(t.where)+'</h3><button class="p" style="width:100%;margin-top:8px" onclick="barAct(\''+t.id+'\',\'picked\')">✅ أخدتها</button></div>';return '<div class="c" style="border:3px solid #22c55e;background:#06301a"><h3 style="margin:0">🔔 طلب '+esc(t.where)+' جاهز في '+esc(M.stations[t.st])+'</h3><div style="margin:6px 0">'+esc(what(t))+'</div><button class="p" style="width:100%" onclick="barAct(\''+t.id+'\',\'picked\')">✅ استلمت الطلب</button>'+(t.bad&&t.bad.reply?'<div style="margin-top:6px">💬 رد '+esc(t.bad.reply.by)+': '+badText(t.bad.reply)+'</div>':'')+'<button style="width:100%;margin-top:8px;background:#7f1d1d;color:#fff" onclick="barBad(\''+t.id+'\',\'notready\')">❌ الأوردر مش جاهز</button></div>'}).join('')}
 function waitLeft(t){return 0; // من غير أقل وقت: أول ما يخلص يدوس على طول
  var at=t.takeAt||barTakenAt[t.id];return at?Math.max(0,Math.ceil((at+(t.min||60)*1000-Date.now()-skew)/1000)):0}
 function ticketLines(t){var note=function(s){return '<div style="background:#facc15;color:#111;border-radius:8px;padding:6px 10px;margin:4px 0;font-size:19px;font-weight:bold">📝 '+esc(s)+'</div>'};
@@ -210,11 +213,18 @@ function boardHtml(){var me=(M.board||[]).filter(function(x){return x.n===who})[
  return h}
 function barHtml(){var st=myStation();if(!st)return '';var l=barList(),got=(M.bar||[]).filter(function(t){return t.st===st&&t.done&&t.doneBy===who});
  return '<h3>طلبات '+esc(M.stations[st])+' ('+l.length+')</h3>'+((M.att||{})[who]?'':'<div class="c">سجّل حضورك الأول</div>')+(l.map(function(t){var s=barAge(t),late=s>=t.lim*60;
- return '<div class="c"'+(late?' style="border:3px solid #ef4444;background:#450a0a"':'')+'><div class="r"><h3 style="flex:1;margin:0">'+esc(t.where)+'</h3><b class="bt" data-at="'+t.at+'" style="font-size:28px">'+barClock(s)+'</b></div><small>المهلة '+t.lim+' دقيقة'+(t.lim>6?' (زحمة)':'')+'</small>'+(late?'<div><b style="color:#fca5a5">🚨 إنت متأخر</b></div>':'')+ticketLines(t)+'<div class="r" style="margin-top:8px">'+(t.take?'<span style="flex:1">استلمه '+esc(t.take)+'</span>':myTurn(t)?'<button style="flex:1'+(t.turn?';border:3px solid #22c55e':'')+'" onclick="barAct(\''+t.id+'\',\'take\')">'+(t.turn?'👉 دورك، ':'')+'✋ أنا هعمله</button>':'<span style="flex:1">⏳ دور '+esc(t.turn)+'</span>')+doneBtn(t)+'</div></div>'}).join('')||'<div class="c">مفيش طلبات</div>')+
+ return '<div class="c"'+(late?' style="border:3px solid #ef4444;background:#450a0a"':'')+'><div class="r"><h3 style="flex:1;margin:0">'+esc(t.where)+'</h3><b class="bt" data-at="'+t.at+'" style="font-size:28px">'+barClock(s)+'</b></div><small>المهلة '+t.lim+' دقيقة'+(t.lim>6?' (زحمة)':'')+'</small>'+(late?'<div><b style="color:#fca5a5">🚨 إنت متأخر</b></div>':'')+ticketLines(t)+(t.bad&&!t.bad.reply?'<div style="margin-top:8px;padding:8px;border:3px solid #ef4444;border-radius:10px;background:#450a0a"><b>🚨 '+esc(t.bad.by)+' بيقول الأوردر ما كانش جاهز</b><div class="r" style="margin-top:8px"><button style="flex:1" onclick="barBad(\''+t.id+'\',\'reply\',\'making\')">👍 حاضر، بيتعمل</button><button style="flex:1" onclick="barBad(\''+t.id+'\',\'reply\',\'there\')">📍 جاهز على البار</button></div></div></div>':'<div class="r" style="margin-top:8px">'+(t.take?'<span style="flex:1">استلمه '+esc(t.take)+'</span>':myTurn(t)?'<button style="flex:1'+(t.turn?';border:3px solid #22c55e':'')+'" onclick="barAct(\''+t.id+'\',\'take\')">'+(t.turn?'👉 دورك، ':'')+'✋ أنا هعمله</button>':'<span style="flex:1">⏳ دور '+esc(t.turn)+'</span>')+doneBtn(t)+'</div></div>')}).join('')||'<div class="c">مفيش طلبات</div>')+
  (got.length?'<h3>اللي خلصته (آخر ساعتين)</h3>':'')+got.slice(-20).reverse().map(function(t){return '<div class="c"><b>'+esc(t.where)+' • '+hm(t.done)+'</b>'+ticketLines(t)+'<div>'+(t.picked?(t.picked.by?'✔ '+esc(t.picked.by)+' استلم الطلب':'✔ اتسلم'):'⏳ جاهز، مستني الكابتن')+'</div></div>'}).join('')}
 // الدوسة بتبان فوراً، وبتفضل باينة لحد ما الكاشير يسجلها (بياخد كام ثانية)
 var barPend={};
-function barApply(){(M&&M.bar||[]).forEach(function(t){var p=barPend[t.id];if(!p)return;if(Date.now()-p.at>30000){delete barPend[t.id];delete barTaken[t.id];delete barTakenAt[t.id];return}
+var badSeen={};
+function barBad(id,st,v){api({fn:'bar',ref:'b'+st+id+Date.now(),data:{id:id,st:st,v:v}}).then(function(ok){if(!ok){say('ما وصلش، دوس تاني',1);return}say('✔ اتبعت');setTimeout(function(){load(show)},1500)},function(){say('ما وصلش، دوس تاني',1)})}
+function badText(r){return r.v==='there'?'جاهز على البار، تعالى خده':'حاضر، بيتعمل'}
+// أوردر اتقال عليه مش جاهز: اللي عند الكابتن لحد ما يجهز تاني
+function waitBad(){return (M&&M.bar||[]).filter(function(t){return t.bad&&!t.done&&mine(t)})}
+function barApply(){(M&&M.bar||[]).forEach(function(t){
+ if(t.bad){if((barTakenAt[t.id]||0)<t.bad.at){delete barTaken[t.id];delete barTakenAt[t.id]}var q=barPend[t.id];if(q&&Math.max(q.done||0,q.take||0,q.picked||0)<t.bad.at)delete barPend[t.id];if(!badSeen[t.id+t.bad.at]){badSeen[t.id+t.bad.at]=1;delete barKnown[t.id];delete readyKnown[t.id]}}
+ var p=barPend[t.id];if(!p)return;if(Date.now()-p.at>30000){delete barPend[t.id];delete barTaken[t.id];delete barTakenAt[t.id];return}
  if(p.take&&!t.take){t.take=who;t.takeAt=p.take}if(p.done&&!t.done){t.done=p.done;t.doneBy=who}if(p.picked&&!t.picked)t.picked={by:who}})}
 function barAct(id,st){var t=(M.bar||[]).filter(function(t){return t.id===id})[0];if(!t)return;var old=barPend[id]||{},key1=st==='take'||st==='done'?st:'picked';if(old[key1])return;
  var p=barPend[id]={take:old.take,done:old.done,picked:old.picked,at:Date.now()};p[key1]=Date.now()+skew;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}if(st==='take'){barAlarm('');window.OroNative&&OroNative.hush&&OroNative.hush(id)}if(st==='take'){barTaken[id]=who;barTakenAt[id]=p.take;if(bell)bell.pause()}barApply();show();
@@ -225,11 +235,11 @@ function barTick(){if(!M||!key||document.hidden){barAlarm('');return}waiterNews(
  [].forEach.call(document.querySelectorAll('.bt'),function(e){e.textContent=barClock(barAge({at:+e.getAttribute('data-at')}))});
  l.forEach(function(t){if(barTaken[t.id])t.take=t.take||barTaken[t.id];var mt=!t.take&&myTurn(t),tk=(t.turn||'')+'|'+(t.turnAt||0);if(turnSeen[t.id]!==tk){turnSeen[t.id]=tk;redraw=true;if(mt&&t.turn)fresh=true}if(!barKnown[t.id]){barKnown[t.id]=1;if(mt)fresh=true}if(mt)open=true;if(barAge(t)>=t.lim*60){if(mt)late=true;if(barKnown[t.id]<2){barKnown[t.id]=2;if(mt)sirenAt=0;redraw=true}}});
  var r=readyList(),news=r.filter(function(t){return !readyKnown[t.id]});news.forEach(function(t){readyKnown[t.id]=1});
- if(news.length){readyAt=0;if(view!=='tables')say('🔔 طلب جاهز: '+news.map(function(t){return t.where}).join('، '))}
+ if(news.length){readyAt=0;if(view!=='tables')say((news[0].self?'💧 هات المية/البيبسي: ':'🔔 طلب جاهز: ')+news.map(function(t){return t.where}).join('، '))}
  if(redraw&&view==='tables')show();
  if(isBar){var pend=l.some(function(t){return !t.take&&!barTaken[t.id]&&myTurn(t)}),over=l.some(function(t){return barAge(t)>=t.lim*60&&(t.take===who||(!t.take&&myTurn(t)))});
   var nat=window.OroNative&&OroNative.alarms&&OroNative.alarms();barAlarm(nat?'':pend?'siren':over?'whistle':'');fresh=open=late=false}else barAlarm('');
- if(late){if(now-sirenAt>30000){sirenAt=now;barAt=now;siren()}}else if(r.length&&now-readyAt>30000){readyAt=now;barAt=now;ring()}else if(fresh||(open&&now-barAt>40000)){barAt=now;ring()}}
+ if(late){if(now-sirenAt>30000){sirenAt=now;barAt=now;siren()}}else if(r.length&&now-readyAt>(r.some(function(t){return t.self})?15000:30000)){readyAt=now;barAt=now;ring()}else if(fresh||(open&&now-barAt>40000)){barAt=now;ring()}}
 setInterval(barTick,1000)
 // المتصفح ما بيشغلش صوت من غير لمسة: لمسة واحدة أول ما الصفحة تفتح، وبعدها النداءات تشتغل لوحدها
 var lockS=null;function awake(){try{if(navigator.wakeLock&&!lockS&&!document.hidden)navigator.wakeLock.request('screen').then(function(l){lockS=l;l.addEventListener('release',function(){lockS=null})},function(){})}catch(e){}}
@@ -340,4 +350,4 @@ function wait(n){api({fn:'status',ref:ref}).then(function(r){if(r){sending=false
 key=get('oro_cap');who=get('oro_who');if(key&&who){view='wait';$('v').innerHTML='<div class="c">بيفتح... لو طوّل اتأكد إن الكاشير مفتوح وإنك على واي فاي المحل</div><button style="width:100%" onclick="logout()">خروج</button>';load(function(){go(view==='shop'?'shop':'tables')})}else start();
 setInterval(function(){if(!document.hidden)refresh()},4000);
 </script></body>
-<!--oro v190--></html>
+<!--oro v192--></html>

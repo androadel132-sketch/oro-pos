@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v190</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v192</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -3301,21 +3301,29 @@ function barTurns(){const all=team('bar'),on=barOn(),now=Date.now();let ch=handO
   else if(now-t.turnAt>=ctl().turnSec*1000){t.prevTurn=t.turn;t.turn=next(t.turn);t.turnAt=now;ch=true}});
  return ch}
 setInterval(()=>{if(D&&barTurns()){save();barDraw();phoneSync()}},1000);
+// المية والبيبسي: الكابتن بيجيبهم بنفسه، ما يروحوش للباريستا
+const SELF_RE=/^(مي[اةه]+( .*)?|مشروب غازي|بيبس[يى].*|ببسي.*)$/;
 function barSend(o,status){D.bar=D.bar||[];if(status==='cancelled'){D.bar=D.bar.filter(t=>t.order!==o.id);return}
- const by={},who={};o.lines.forEach(l=>{const n=l.qty-(l.bar||0),st=stationOf(l.item);if(n<=0||!st)return;(by[st]=by[st]||[]).push({uid:l.uid,name:l.name,extras:(l.extras||[]).map(e=>e.name),note:l.note||'',qty:n});if(l.by)(who[st]=who[st]||new Set()).add(l.by);l.bar=l.qty});
+ const by={},who={},self={};o.lines.forEach(l=>{const n=l.qty-(l.bar||0),st=stationOf(l.item);if(n<=0||!st)return;
+  if(SELF_RE.test(String(l.name).trim())){l.bar=l.qty;if(o.type==='استاف')return;const c=l.by||String(captainsOf(o)||'').split('، ').find(n=>captains().includes(n));if(c)(self[c]=self[c]||[]).push({uid:l.uid,name:l.name,extras:[],note:l.note||'',qty:n});return}(by[st]=by[st]||[]).push({uid:l.uid,name:l.name,extras:(l.extras||[]).map(e=>e.name),note:l.note||'',qty:n});if(l.by)(who[st]=who[st]||new Set()).add(l.by);l.bar=l.qty});
  D.bar.forEach(t=>{if(t.order===o.id&&!t.done)t.note=o.note||''});
- const sts=Object.keys(by);if(!sts.length)return;
+ Object.entries(self).forEach(([c,lines])=>D.bar.push({id:uid(),st:'bar',self:1,order:o.id,type:o.type,to:[c],where:o.type==='صالة'?o.table:o.shop?o.who:o.type+' #'+o.num,note:'',at:Date.now(),done:Date.now(),lim:D.barMin,lines,cash:0}));
+ const sts=Object.keys(by);if(!sts.length){if(Object.keys(self).length)setTimeout(()=>{if(phoneBusy)phoneAgain=true;else phoneSync()},0);return}
  sts.forEach(st=>{const to=o.type==='استاف'&&!o.captain?[o.who]:who[st]?[...who[st]]:String(captainsOf(o)||'').split('، ').filter(n=>D.staffList.includes(n));
   const t={id:uid(),st,order:o.id,type:o.type,to,where:o.type==='صالة'?o.table:o.type==='استاف'?'استاف - '+o.who:o.shop?o.who:o.type+' #'+o.num,note:o.note||'',at:Date.now(),lim:D.barMin,lines:by[st],cash:who[st]||o.type==='استاف'?0:1};if(st==='bar')t.min=prepSec(t);
   D.bar.push(t);const q=openTickets(st);if(q.length>=D.busyN)q.forEach(x=>{if(!x.late)x.lim=Math.max(x.lim,D.busyMin)});else if(t.lines.reduce((a,l)=>a+l.qty,0)>=D.busyQty)t.lim=Math.max(t.lim,D.busyMin)});
  barTurns();if(D.bar.length>900)D.bar=D.bar.slice(-900);setTimeout(()=>{if(phoneBusy)phoneAgain=true;else phoneSync()},0)}
-function barCut(id,n){(D.bar||[]).slice().reverse().forEach(t=>{if(t.done)return;t.lines.forEach(l=>{if(l.uid!==id||!n)return;const k=Math.min(n,l.qty);l.qty-=k;n-=k});t.lines=t.lines.filter(l=>l.qty>0)});D.bar=(D.bar||[]).filter(t=>t.lines.length)}
+function barCut(id,n){(D.bar||[]).slice().reverse().forEach(t=>{if(t.done&&!(t.self&&!t.picked))return;t.lines.forEach(l=>{if(l.uid!==id||!n)return;const k=Math.min(n,l.qty);l.qty-=k;n-=k});t.lines=t.lines.filter(l=>l.qty>0)});D.bar=(D.bar||[]).filter(t=>t.lines.length)}
 function barFinish(t,by){barMark(t);markPrep(t,by||t.take);t.done=Date.now();t.doneBy=by;
  // مين يستلم: صاحب الأوردر، ولو أوردر صالة من غير كابتن يبقى أي كابتن حاضر
  if(!t.to.length&&t.type!=='صالة')t.picked={by:'',at:t.done}}
 function capBar(c){const who=String(c.captain),d=c.data||{},t=(D.bar||[]).find(t=>t.id===d.id);if(!t)throw'الأوردر اتلغى';
  if(d.st==='picked'){if(!t.done)throw'الأوردر لسه ما خلصش';if(t.picked)return'اتاستلم';if(t.to.length?!t.to.includes(who):!captains().includes(who))throw'الأوردر ده مش بتاعك';t.picked={by:who,at:Date.now()};save();barDraw();toast(who+' استلم طلب '+t.where+' من '+STATIONS[t.st].t);return'استلمت'}
+ if(d.st==='notready'){if(!t.done||t.self)throw'الأوردر ده مش متسجل جاهز';if(t.picked)throw'الأوردر ده اتسجل إنه اتاستلم';if(t.to.length?!t.to.includes(who):!captains().includes(who))throw'الأوردر ده مش بتاعك';
+  const b=t.doneBy||'',now=Date.now();t.bad={by:who,at:now,barista:b};t.done=0;t.doneBy='';delete t.take;delete t.takeAt;delete t.prevTurn;if(b&&team(t.st).includes(b)){t.turn=b;t.turnAt=now}else{delete t.turn;delete t.turnAt}
+  save();barDraw();const msg=who+' بيقول طلب '+t.where+' ما كانش جاهز'+(b?' (اتسجل جاهز من '+b+')':'');log(msg);toast(msg);if(b)pushCap(b,'🚨 '+msg);return'وصل للـ'+STATIONS[t.st].t+'، استنى الرد'}
  if(!team(t.st).includes(who))throw'ده لفريق '+STATIONS[t.st].t+' بس';if(leftWork(who))throw'إنت مسجل انصراف';if(t.done)return'خلص';
+ if(d.st==='reply'){if(!t.bad||t.bad.reply)return'اترد عليه';const v=d.v==='there'?'there':'making';t.bad.reply={by:who,at:Date.now(),v};log('رد '+who+' على '+t.bad.by+' (طلب '+t.where+'): '+(v==='there'?'جاهز على البار':'حاضر، بيتعمل'));if(v==='there')barFinish(t,who);else{t.take=who;t.takeAt=Date.now()}save();barDraw();return'وصل الرد'}
  if(d.st==='take'){if(t.take&&t.take!==who)throw t.take+' استلمه';
   if(!t.take&&t.st==='bar'&&barOn().length){if(!barOn().includes(who))throw onBreak(who)?'إنت في بريك، ارجع الأول':'سجّل حضورك الأول';if(t.turn&&t.turn!==who&&!(t.prevTurn===who&&(c.recv||Date.now())<t.turnAt))throw'دلوقتي دور '+t.turn}if(!t.take)t.takeAt=c.recv||Date.now();t.take=who;save();return'استلمت'}  if(t.st==='bar'&&!t.take)throw'دوس "أنا هعمله" الأول';if(t.take&&t.take!==who)throw t.take+' استلمه، هو اللي يخلصه';
  barFinish(t,who);save();barDraw();return'خلص'}
@@ -4086,7 +4094,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='190'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='192'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
