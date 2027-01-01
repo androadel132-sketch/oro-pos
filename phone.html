@@ -384,6 +384,13 @@ function payPages(title,tables){var W=1240,H=1754,M=60,pages=[],g,y;
   if(y+140>H-M)page();g.fillStyle='#111';g.font='bold 25px Tahoma,Arial';g.fillText(t[0],W-M,y+20);y+=46;rows.forEach(function(r,i){if(i&&y+36>H-M){page();line(rows[0],ws,true)}line(r,ws,!i)});y+=22});
  return pages}
 var fileBusy=false;
+function payAttFile(){var month=payMonth(),all=payP().rows[month],no='-';
+ function io(l,i){return l&&l.length?l.map(function(x){return x[i]?tm(x[i]):no}).join(' / '):no}
+ var sum=[['الموظف','رقم البصمة','أيام الحضور','الساعات','أيام الغياب','أيام بتتخصم','خصم الغياب']].concat(all.map(function(x){return [x.name,x.zkId||'-',x.present,hm(x.ms),x.absent.length,x.absDays||0,m(x.absV||0)]})),days=[['الموظف','اليوم','بصمة دخول','بصمة خروج','أبلكيشن دخول','أبلكيشن خروج','الساعات','الحالة']];
+ all.forEach(function(x){(x.sheet||[]).forEach(function(d){days.push([x.name,dayName(d.day),io(d.z,0),io(d.z,1),io(d.a,0),io(d.a,1),hm(d.ms),d.st?ABS[d.st]:''])})});
+ sendFile('pdf',[['ملخص الحضور والغياب',sum],['الأيام',days]],'البصمة والغياب - '+month)}
+function payZero(){var month=payMonth();ask('تصفّر حسابات شهر '+month+'؟ هيتشال: السلف والخصومات والمكافآت والأوفر تايم والشيكات والجزاءات والتأخير. المرتب والغياب من البصمة هيفضلوا، واللي اتقبض مش هيتلمس.',[],function(){act('payReset',{month:month},'تصفير حسابات الشهر')})}
+function payZeroUndo(){var month=payMonth();ask('ترجّع حسابات شهر '+month+' زي ما كانت قبل التصفير؟ اللي كتبته مانوال هيفضل، فراجعه عشان ما يتحسبش مرتين.',[],function(){act('payResetUndo',{month:month},'تراجع عن التصفير')})}
 function payFile(kind){var t=payTables();if(kind==='pdf'&&!payWho)t=t.slice(0,1);sendFile(kind,t,(payWho||'مرتبات الموظفين')+' - '+payMonth())}
 // الملف بعد ما يتعمل: ابعته لحد، اطبعه، أو نزّله
 function offerFile(blob,name,url,pages){if(/OROApp/.test(navigator.userAgent)){location.href=url;return}
@@ -470,7 +477,7 @@ SECTIONS.pay=need(function(L,e){var P=e.payroll;if(!P)return card('حدّث بر
  if(!r){var T={salary:0,extra:0,bonus:0,meals:0,fined:0,cut:0,abs:0,net:0,paid:0};rows.forEach(function(x){T.salary+=x.salary;T.extra+=x.extra;T.bonus+=x.bonus;T.meals+=x.meals;T.fined+=x.fined+(x.lateV||0);T.cut+=x.cut+x.adv;T.abs+=x.absV||0;T.net+=x.net;if(x.paid)T.paid+=x.paid.net});
   var body=rows.map(function(x,i){return [btn(esc(x.name),'payOpen('+i+')')+(x.paid?' <span class="tag">اتقبض</span>':''),x.salary?esc(m(x.salary)):'<span class="tag bad">اكتب المرتب</span>',x.hours,x.present+' يوم<br><small>'+hm(x.ms)+' ساعة</small>'+(x.miss?'<br><span class="tag bad">'+x.miss+' من غير انصراف</span>':''),(x.absent.length?x.absent.length+(x.absV?'<br><small class="neg">'+m(x.absV)+'</small>':''):'-'),plus(x.extra),plus(x.bonus),minus(x.meals),minus(x.fined+(x.lateV||0)),minus(x.cut+x.adv),'<b>'+esc(m(x.net))+'</b>']});
   body.push(['<b>التوتال</b>','<b>'+esc(m(T.salary))+'</b>','','','','<b>'+plus(T.extra)+'</b>','<b>'+plus(T.bonus)+'</b>','<b>'+minus(T.meals)+'</b>','<b>'+minus(T.fined)+'</b>','<b>'+minus(T.cut)+'</b>','<b>'+esc(m(T.net))+'</b>']);
-  return pick+'<div class="tools">'+btn('📊 Excel','payFile(\'xlsx\')','p')+btn('📄 PDF','payFile(\'pdf\')')+btn('📥 نزّل شيت المرتبات','payPickFile()')+((P.imported||[]).indexOf(month)>=0?btn('↩️ تراجع عن الشيت','payImpUndo()'):'')+'</div><div class="kpis">'+kpi('الباقي للموظفين كلهم',m(T.net))+kpi('اتقبض منها',m(T.paid))+kpi('شيكات الاستاف',m(T.meals))+kpi('خصومات وغرامات وسلف وغياب',m(T.fined+T.cut+T.abs))+'</div>'+table(['الموظف','المرتب','ساعاته','الحضور','غياب','أوفر تايم','مكافآت','الشيكات','غرامات','خصم/سلف','الصافي'],body)+'<small>دوس على اسم الموظف عشان تشوف التفاصيل وتكتب مرتبه.</small>'}
+  return pick+'<div class="tools">'+btn('📊 Excel','payFile(\'xlsx\')','p')+btn('📄 PDF','payFile(\'pdf\')')+btn('📥 نزّل شيت المرتبات','payPickFile()')+btn('🖐️ PDF البصمة والغياب','payAttFile()')+((P.zeroed||[]).indexOf(month)>=0?btn('↩️ تراجع عن التصفير','payZeroUndo()'):btn('🧹 صفّر حسابات الشهر','payZero()'))+((P.imported||[]).indexOf(month)>=0?btn('↩️ تراجع عن الشيت','payImpUndo()'):'')+'</div><div class="kpis">'+kpi('الباقي للموظفين كلهم',m(T.net))+kpi('اتقبض منها',m(T.paid))+kpi('شيكات الاستاف',m(T.meals))+kpi('خصومات وغرامات وسلف وغياب',m(T.fined+T.cut+T.abs))+'</div>'+table(['الموظف','المرتب','ساعاته','الحضور','غياب','أوفر تايم','مكافآت','الشيكات','غرامات','خصم/سلف','الصافي'],body)+'<small>دوس على اسم الموظف عشان تشوف التفاصيل وتكتب مرتبه.</small>'}
  var day=r.salary?Math.round(r.salary/30*100)/100:0;
  var h=pick+'<div class="tools">'+btn('→ كل الموظفين','payOpen(-1)')+btn('📊 Excel','payFile(\'xlsx\')','p')+btn('📄 PDF','payFile(\'pdf\')','p')+btn('💵 المرتب والساعات','paySetDlg()','p')+btn('⏱ فتح أوفر تايم','otDlg()')+btn('➖ خصم / سلفة / مكافأة','adjDlg()')+btn('🕘 حضور يدوي','attDlg()')+(P.pens?btn('📅 مواعيد إجازته','offDlg()')+btn('⚖️ جزاء من اللايحة','penDlg()'):'')+(r.paid?btn('إلغاء القبض',"payAsk('payOpen','تلغي قبض الشهر ده؟','إلغاء قبض')"):btn('✅ اتقبض',"payAsk('payClose','تقفل حساب الشهر وتسجل إنه قبض "+m(r.net)+"؟','قبض')",'p'))+'</div>';
  if(r.old)h+=card('<span class="tag bad">الشهر ده ما اتقفلش على السيستم: الحساب ده للعرض، وشيكاته محسوبة على قبض '+esc(P.due)+'</span>');
@@ -895,4 +902,4 @@ function openShift(id){open=id;run(function(t){if(!t)return;var s=JSON.parse(t),
 setInterval(function(){load(false)},10000);
 try{sessionStorage.removeItem('oro_as');key=localStorage.getItem('oro_key')||sessionStorage.getItem('oro_key_s')||'';var vw=key&&JSON.parse(sessionStorage.getItem('oro_view')||'null');if(vw){tab=vw.tab;stab=vw.stab;payWho=vw.who;payMon=vw.mon;camSide=vw.cam;open=vw.open;backY=vw.y||0}}catch(e){}if(key)load(true);
 </script></body>
-<!--oro v209--></html>
+<!--oro v210--></html>
