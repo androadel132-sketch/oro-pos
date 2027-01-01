@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v192</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v193</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -3082,17 +3082,29 @@ function returnPick(id){if(!D.shift)return alert('افتح شيفت الأول')
 // مرتجع من شيك ضيافة أو استاف متقفل: مفيش فلوس بترجع، الصنف بيتشال واللي على الموظف بيقل
 async function freeReturn(id){const o=D.orders.find(o=>o.id===id);if(!await pinOk())return;
  modal(`<h3>مرتجع ${o.type} #${o.id} — ${esc(o.who||o.table||'')}</h3>${o.lines.map((l,n)=>`<div class="row"><span style="flex:1">${esc(lname(l))} (${l.qty})</span><input class="fq" data-n="${n}" type="number" min="0" max="${l.qty}" value="0" style="width:90px"></div>`).join('')}<label>سبب المرتجع</label><input id="fr"><label><input id="fs" type="checkbox" style="width:auto"> الخامات ترجع المخزن (لو الصنف ماتعملش)</label><div class="row" style="margin-top:14px"><button class="p" onclick="doFreeReturn(${id})">تنفيذ المرتجع</button>${x}</div>`)}
-function doFreeReturn(id){const o=D.orders.find(o=>o.id===id),why=$('#fr').value.trim(),restock=$('#fs').checked,picked=[];
- for(const el of document.querySelectorAll('#dlg .fq')){const l=o.lines[+el.dataset.n],q=+el.value;if(!Number.isInteger(q)||q<0||q>l.qty)return alert('عدد غلط في '+l.name);if(q)picked.push([l,q])}
- if(!picked.length)return alert('حدد العدد المرتجع');if(!why)return alert('اكتب سبب المرتجع');
+function freeApply(o,picked,why,restock,who){const id=o.id;
  const staff=o.type==='استاف',calc=()=>{const f=o.free;o.free=null;const k=staffCalc(o,bday(o.paidAt));o.free=f;return k},was=staff&&calc(),due=o.due||0;
  picked.forEach(([l,q])=>{if(restock&&o.stocked)(l.used||[l.item,...(l.extras||[]).map(e=>e.item)].flatMap(k=>D.items.find(i=>i.id===k)?.recipe||[])).forEach(r=>{const mt=D.materials.find(a=>a.id===r.m);if(mt){mt.qty=r3(mt.qty+r.q*q);o.cost=r2((o.cost||0)-r.q*q*(r.c??mt.cost??0))}});l.qty-=q});
  o.lines=o.lines.filter(l=>l.qty>0);o.disc=Math.min(o.disc||0,sub(o));
  if(staff){const now=calc();o.due=was.due>0?Math.min(due,r2(due*now.due/was.due)):due;if(o.free)o.free={coffee:Math.min(o.free.coffee,now.free.coffee),tea:Math.min(o.free.tea,now.free.tea)}}
  if(!o.lines.length)o.status='cancelled';
- const txt=picked.map(([l,q])=>q+' × '+lname(l)).join('، ');(o.voids=o.voids||[]).push({at:Date.now(),by:D.shift.cashier,why,items:txt});
- log('مرتجع '+o.type+' فاتورة '+id+' ('+(o.who||'')+'): '+txt+' - '+why+(staff?' • اتشال من عليه '+m(r2(due-o.due)):''));save();close();render();
- printSlip([['x'],['c','مرتجع',44],['c','ORO CAFE',40],['c',o.type+' '+(o.who||'')+' - سيريال : '+id],['c',new Date().toLocaleString('en-GB').replace(',','')],['c',D.shift.cashier],['hr'],...picked.map(([l,q])=>['big',q+' × '+lname(l)]),['hr'],['c','السبب: '+why],['hr']])}
+ const txt=picked.map(([l,q])=>q+' × '+lname(l)).join('، ');(o.voids=o.voids||[]).push({at:Date.now(),by:who||D.shift.cashier,why,items:txt});
+ log((who||'')+'مرتجع '+o.type+' فاتورة '+id+' ('+(o.who||'')+'): '+txt+' - '+why+(staff?' • اتشال من عليه '+m(r2(due-o.due)):''));save();render();
+ if(!D.noPrint)printSlip([['x'],['c','مرتجع',44],['c','ORO CAFE',40],['c',o.type+' '+(o.who||'')+' - سيريال : '+id],['c',new Date().toLocaleString('en-GB').replace(',','')],['c',D.shift.cashier],['hr'],...picked.map(([l,q])=>['big',q+' × '+lname(l)]),['hr'],['c','السبب: '+why],['hr']])
+ return r2(due-(o.due||0))}
+// مرتجع برقم الشيك من صفحة الأونر: بحث، وبعدين مرتجع حسب نوع الشيك
+function ownerFind(q){q=String(q||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,'');const n=+q;if(!q)throw'اكتب رقم الشيك';
+ return'CHK:'+JSON.stringify(D.orders.filter(o=>['open','paid'].includes(o.status)&&o.lines.length&&(o.id===n||o.num===n)).sort((a,b)=>(b.id===n)-(a.id===n)||b.id-a.id).slice(0,15).map(o=>({id:o.id,num:o.num||o.id,at:o.paidAt||o.at,where:o.table||o.who||o.type,type:o.type,open:o.status==='open',total:o.type==='استاف'?o.due||0:total(o),lines:o.lines.map((l,i)=>({i,name:lname(l),qty:l.qty-(o.status==='paid'&&isMoney(o)?l.returned||0:0),ps:l.ps?1:0}))})))}
+function ownerReturn(d,who){if(!D.shift)throw'مفيش شيفت مفتوح على الكاشير';const o=D.orders.find(o=>o.id===d.id);if(!o||!['open','paid'].includes(o.status))throw'الفاتورة مش موجودة أو ملغية';const why=String(d.why||'').trim().slice(0,150);if(!why)throw'اكتب سبب المرتجع';
+ const pick=c=>{const p=(d.lines||[]).map(([i,q,name])=>{const l=c.lines[i];if(!l||lname(l)!==name||l.ps||!Number.isInteger(q)||q<1||q>l.qty-(c.status==='paid'&&isMoney(c)?l.returned||0:0))throw'الشيك اتغير أو العدد غلط، دوّر عليه تاني';return[l,q]});if(!p.length)throw'حدد الأصناف';return p},txt=p=>p.map(([l,q])=>q+' × '+lname(l)).join('، ');
+ if(o.status==='open'){let t;onOrder(o,c=>{const p=pick(c);t=txt(p);p.forEach(([l,q])=>{l.qty-=q;if(l.sent>l.qty)l.sent=l.qty;if(l.conf>l.qty)l.conf=l.qty});c.lines=c.lines.filter(l=>l.qty>0);c.disc=Math.min(c.disc||0,sub(c));log(who+'مرتجع من '+(c.table||c.type)+' (فاتورة '+o.id+'): '+t+' - '+why);if(!c.lines.length){persist('cancelled');if(order===c)order=null}else persist('open')});return'اتشال من الشيك المفتوح: '+t}
+ const p=pick(o),t=txt(p);
+ if(isMoney(o)){const r=makeReturn(o,p,why,!!d.restock);if(!D.noPrint)printReturn(r);log(who+'عمل مرتجع على فاتورة '+o.id);return'اتعمل مرتجع '+r.amount+' ج من فاتورة '+o.id}
+ const less=freeApply(o,p,why,!!d.restock,who);return'اتعمل مرتجع '+o.type+' فاتورة '+o.id+(less?' • اتشال من عليه '+m(less):'')}
+function doFreeReturn(id){const o=D.orders.find(o=>o.id===id),why=$('#fr').value.trim(),restock=$('#fs').checked,picked=[];
+ for(const el of document.querySelectorAll('#dlg .fq')){const l=o.lines[+el.dataset.n],q=+el.value;if(!Number.isInteger(q)||q<0||q>l.qty)return alert('عدد غلط في '+l.name);if(q)picked.push([l,q])}
+ if(!picked.length)return alert('حدد العدد المرتجع');if(!why)return alert('اكتب سبب المرتجع');
+ close();freeApply(o,picked,why,restock)}
 function printSlip(rows){if(D.printer&&helper)return send(D.printer,escpos(rows));
  $('#print').innerHTML=rows.map(([k,a,b])=>k==='x'?BIGX:k==='hr'?'<hr>':k==='pair'?`<div class="tot"><span>${esc(a)}</span><span>${esc(b)}</span></div>`:`<center>${esc(a)}</center>`).join('');window.print()}
 function reprint(id){const o=D.orders.find(o=>o.id===id);receipt(o,'نسخة - '+(payText(o)||names[o.status]))}
@@ -3321,7 +3333,7 @@ function capBar(c){const who=String(c.captain),d=c.data||{},t=(D.bar||[]).find(t
  if(d.st==='picked'){if(!t.done)throw'الأوردر لسه ما خلصش';if(t.picked)return'اتاستلم';if(t.to.length?!t.to.includes(who):!captains().includes(who))throw'الأوردر ده مش بتاعك';t.picked={by:who,at:Date.now()};save();barDraw();toast(who+' استلم طلب '+t.where+' من '+STATIONS[t.st].t);return'استلمت'}
  if(d.st==='notready'){if(!t.done||t.self)throw'الأوردر ده مش متسجل جاهز';if(t.picked)throw'الأوردر ده اتسجل إنه اتاستلم';if(t.to.length?!t.to.includes(who):!captains().includes(who))throw'الأوردر ده مش بتاعك';
   const b=t.doneBy||'',now=Date.now();t.bad={by:who,at:now,barista:b};t.done=0;t.doneBy='';delete t.take;delete t.takeAt;delete t.prevTurn;if(b&&team(t.st).includes(b)){t.turn=b;t.turnAt=now}else{delete t.turn;delete t.turnAt}
-  save();barDraw();const msg=who+' بيقول طلب '+t.where+' ما كانش جاهز'+(b?' (اتسجل جاهز من '+b+')':'');log(msg);toast(msg);if(b)pushCap(b,'🚨 '+msg);return'وصل للـ'+STATIONS[t.st].t+'، استنى الرد'}
+  save();barDraw();const msg=who+' بيقول طلب '+t.where+' ما كانش جاهز'+(b?' (اتسجل جاهز من '+b+')':'');log(msg);toast(msg);if(b)pushCap(b,'🚨 '+msg);return'البلاغ وصل، استنى رد '+STATIONS[t.st].t}
  if(!team(t.st).includes(who))throw'ده لفريق '+STATIONS[t.st].t+' بس';if(leftWork(who))throw'إنت مسجل انصراف';if(t.done)return'خلص';
  if(d.st==='reply'){if(!t.bad||t.bad.reply)return'اترد عليه';const v=d.v==='there'?'there':'making';t.bad.reply={by:who,at:Date.now(),v};log('رد '+who+' على '+t.bad.by+' (طلب '+t.where+'): '+(v==='there'?'جاهز على البار':'حاضر، بيتعمل'));if(v==='there')barFinish(t,who);else{t.take=who;t.takeAt=Date.now()}save();barDraw();return'وصل الرد'}
  if(d.st==='take'){if(t.take&&t.take!==who)throw t.take+' استلمه';
@@ -4094,7 +4106,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='192'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='193'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
@@ -4219,7 +4231,7 @@ function bossMsg(d,from){const to=String(d.to||''),text=String(d.text||'').trim(
  const msg=D.msgs[D.msgs.length-1];pushCap(to,text,'ORO CAFE - رسالة من '+from).then(ok=>{msg.push=ok===true;msg.why=ok===true?'':ok||'';save()});return'اتبعتت لـ '+to}
 function capMsg(c){const m=(D.msgs||[]).find(m=>m.id===c.data?.id&&m.to===c.captain);if(!m)throw'الرسالة مش موجودة';m.got=m.got||Date.now();if(c.data.st==='seen')m.seen=m.seen||Date.now();save();return'تمام'}
 function capMsgs(){const r={};(D.msgs||[]).filter(m=>!m.seen&&Date.now()-m.at<12*36e5).forEach(m=>(r[m.to]=r[m.to]||[]).push({id:m.id,text:m.text,at:m.at,got:!!m.got,from:m.from||'المدير'}));return r}
-function bossAct(d,by){if(d.act==='msg')return bossMsg(d,'المدير');if(d.act==='salesReset'||d.act==='salesRestore'){if(by!=='المالك: ')throw'للمالك بس';const msg=d.act==='salesReset'?salesReset(d.word):salesRestore(d.aid);save();render();return msg}const o=D.orders.find(o=>o.id===d.id);if(!o)throw'الفاتورة مش موجودة';if(o.status==='paid'&&parts(o).some(p=>p[0]===BALWAY))throw'دي اتدفعت من رصيد العميل، اعملها مرتجع بدل تغيير الدفع';const who=by||'المدير '+BOSS+': ';let msg;
+function bossAct(d,by){if(d.act==='msg')return bossMsg(d,'المدير');if(d.act==='salesReset'||d.act==='salesRestore'){if(by!=='المالك: ')throw'للمالك بس';const msg=d.act==='salesReset'?salesReset(d.word):salesRestore(d.aid);save();render();return msg}if(d.act==='find')return ownerFind(d.q);if(d.act==='ownerReturn'){const msg=ownerReturn(d,by||'المدير '+BOSS+': ');save();render();return msg}const o=D.orders.find(o=>o.id===d.id);if(!o)throw'الفاتورة مش موجودة';if(o.status==='paid'&&parts(o).some(p=>p[0]===BALWAY))throw'دي اتدفعت من رصيد العميل، اعملها مرتجع بدل تغيير الدفع';const who=by||'المدير '+BOSS+': ';let msg;
  if(d.act==='check'){o.checked=Date.now();if(order&&order.id===o.id)order.checked=o.checked;msg='اتسجلت المراجعة';log(who+'راجع '+(o.table||o.type))}
  else if(d.act==='pay'){if(o.status!=='paid'||!isMoney(o))throw'الفاتورة دي ما ينفعش يتغير دفعها';if(returned(o))throw'الفاتورة فيها مرتجع، ما ينفعش يتغير دفعها';
   const old=parts(o),list=TALABAT.includes(old[0][0])?TALABAT:PAYWAYS,from=payText(o),to=d.to;if(!list.includes(to)||(!o.pays&&to===o.pay))throw'طريقة الدفع مش صح';
