@@ -1,0 +1,333 @@
+<!doctype html><html dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><title>ORO كابتن</title><link rel="apple-touch-icon" href="/icon.png"><meta name="apple-mobile-web-app-title" content="ORO CAFE"><style>
+body{font-family:-apple-system,Tahoma,Arial;margin:0;padding:12px 12px 110px;background:#151310;color:#f3ead8}
+h2{color:#d9b56b;margin:6px 0 10px;font-size:20px}h3{color:#d9b56b;margin:14px 0 6px;font-size:16px}
+button,input{font-size:17px;border-radius:12px;border:1px solid #4a4236;background:#26221c;color:#f3ead8;padding:12px;box-sizing:border-box}
+input,textarea{width:100%;margin-bottom:8px}textarea{font:inherit;font-size:17px;border-radius:12px;border:1px solid #4a4236;background:#26221c;color:#f3ead8;padding:12px;box-sizing:border-box}.c input{margin:6px 0}button.on,button.p{background:#d9b56b;color:#1c1812;border-color:#d9b56b;font-weight:bold}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.g button{min-height:60px}.busy{background:#7f1d1d;border-color:#dc2626}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}.tabs button{white-space:nowrap;padding:9px 14px}
+.items{display:grid;grid-template-columns:1fr 1fr;gap:8px}.items button{min-height:74px}.items small{display:block;color:#d9b56b;margin-top:4px}.items b{color:#86efac}
+.c{background:#201d18;border:1px solid #38322a;border-radius:14px;padding:12px;margin-bottom:8px}
+.r{display:flex;gap:8px;align-items:center}.r span{flex:1}.r button{min-width:48px}
+#bar{position:fixed;bottom:0;left:0;right:0;padding:10px 12px;background:#0e0c0a;border-top:1px solid #38322a;display:flex;gap:8px}#bar button{flex:1}#bar[hidden]{display:none}
+#net{background:#92400e;color:#fff;font-weight:bold;border-radius:12px;padding:10px;margin-bottom:10px;position:sticky;top:8px;z-index:6}#warn{background:#b91c1c;color:#fff;font-weight:bold;font-size:18px;border-radius:14px;padding:14px;margin-bottom:10px;position:sticky;top:8px;z-index:5}#pop{position:fixed;inset:0;z-index:20;background:#7f1d1d;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;overflow:auto;font-weight:bold}#pop[hidden]{display:none}#pop.mini{inset:auto 8px 8px 8px;max-height:35vh;justify-content:flex-start;border-radius:12px;padding:10px;font-size:14px;z-index:31}#pop.mini>div:first-child{display:none}#pop.mini p{font-size:16px;margin:4px 0}#pop.mini button{width:auto;font-size:14px;padding:6px 14px;min-height:0}#pop p{font-size:28px;white-space:pre-wrap;margin:18px 0}#pop button{width:100%;font-size:22px;background:#fff;color:#7f1d1d}.ok{color:#86efac}.ok{color:#86efac}#msg{font-weight:bold;margin-bottom:8px}.n{font-size:14px;padding:8px 10px;margin:2px}button[data-wait],button:disabled{opacity:.55}</style></head><body><div id="pop" hidden></div><div id="net" hidden>⛔ الاتصال فاصل. بيحاول تاني لوحده...</div><div id="warn" hidden></div><div id="stale" class="c" style="color:#ff7b7b" hidden>⚠️ برنامج الكاشير مش بيرد دلوقتي، الأوردر مش هيوصل غير لما يتفتح</div><div id="msg"></div><div id="v"></div><div id="bar" hidden></div>
+<script>
+var ver='',agreeSig='',names=[],key='',who='',M=null,self=false,agree=0,table='',cart=[],onote='',dept='',grp='',q='',view='code',sending=false,ref='';
+function $(i){return document.getElementById(i)}
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function get(k){try{return localStorage.getItem(k)||''}catch(e){return''}}function put(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function api(body){body.code=key;body.captain=who;var c=window.AbortController?new AbortController():null,t=setTimeout(function(){c&&c.abort()},8000);
+return fetch('/capi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:c?c.signal:undefined}).then(function(r){clearTimeout(t);if(r.status===429){say('باسورد غلط كتير، استنى 5 دقايق',1);throw 429}if(!r.ok)throw 0;return r.json()}).then(function(d){online(true);return d},function(e){clearTimeout(t);if(e!==429)online(false);throw e})}
+function online(ok){$('net').hidden=ok}
+function refresh(){if(key&&who&&!sending)load(function(){if(view==='code'||view==='wait'){go('tables');return}if(view==='tables'||view==='checks'){var y=window.scrollY;show();window.scrollTo(0,y)}})}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});window.addEventListener('online',refresh);window.addEventListener('pageshow',refresh);
+function say(t,bad){$('msg').textContent=t;$('msg').style.color=bad?'#ff7b7b':'#86efac';window.scrollTo(0,0)}
+function load(then){return api({fn:'menu'}).then(function(d){if(d&&d.now)skew=d.now+(d.age||0)*1000-Date.now();if(!d){logout();say('الباسورد غلط',1);return}if(!d.menu){say('الكاشير لسه ماجهزش، جرّب بعد ثواني',1);return}if(ver&&d.ver&&ver!==d.ver){location.reload();return}ver=d.ver||ver;M=d;barApply();paintColor();if(window.OroNative&&watched!==who+key){watched=who+key;OroNative.watch(location.origin,who,key)}$('stale').hidden=!(d.age>20);warn();inbox();attNews();if(then)then()},function(e){if(e!==429&&!M)say('مش واصل للكاشير. اتأكد إنك على واي فاي المحل',1)})}
+function start(){view='who';show();fetch('/capi',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"fn":"names"}'}).then(function(r){return r.json()}).then(function(n){names=n;if(view==='who'){show();if(!n.length)say('افتح برنامج الكاشير الأول',1)}},function(){say('مش واصل للكاشير. اتأكد إنك على واي فاي المحل',1)})}
+function logout(){watched='';window.OroNative&&OroNative.stop();lateNow=[];['latePop','lateArm'].forEach(function(i){var e=$(i);e&&e.remove()});$('stale').hidden=true;$('warn').hidden=true;$('pop').hidden=true;cur=0;key='';M=null;cart=[];onote='';put('oro_cap','');start()}
+function login(){key=$('k').value;load(function(){put('oro_cap',key);put('oro_who',who);say('');go('tables')})}
+function go(v){view=v;show();window.scrollTo(0,0)}
+function count(id){return cart.reduce(function(s,l){return s+(!id||l.id===id?l.q:0)},0)}
+// الكباتن والاستاف على شبكات المحل بس. القايمة هنا عشان تتعدل من غير تنزيل تطبيق جديد
+var NETS=['orocafelounge','orocafegroundfloor','orops'];
+function netBlock(){if(!window.OroNative||!OroNative.wifi)return'';var w=String(OroNative.wifi()),n=w.toLowerCase().replace('and','').replace(/[^a-z0-9]/g,'');
+ if(w.charAt(0)!=='!'&&NETS.some(function(x){return n.indexOf(x)===0}))return'';
+ var b=function(t,f){return '<button class="p" style="width:100%;margin-bottom:8px" onclick="'+f+'">'+t+'</button>'};
+ return '<div class="c"><h3>📶 '+(w==='!perm'?'لازم تسمح بالموقع عشان التطبيق يعرف اسم الشبكة':w==='!gps'?'افتح الموقع (GPS)':w==='!off'?'وصّل على واي فاي المحل':'التطبيق بيشتغل على شبكات ORO بس. إنت على: '+esc(w))+'</h3></div>'+(w==='!perm'?b('📍 اسمح بالموقع','OroNative.askWifi()')+b('⚙️ لو مش بيسأل: الإعدادات ← الأذونات ← الموقع','OroNative.appSettings()'):w==='!gps'?b('📍 افتح الموقع','OroNative.openGps()'):'')+b('🔄 جرّب تاني','location.reload()')+b('خروج','logout()')}
+var touching=0,showLater=0;
+function touchEnd(){touching=0;if(showLater){clearTimeout(showLater);showLater=setTimeout(function(){showLater=0;show()},350)}}
+document.addEventListener('touchstart',function(){touching=Date.now()},{capture:true,passive:true});
+document.addEventListener('touchend',touchEnd,{capture:true,passive:true});document.addEventListener('touchcancel',touchEnd,{capture:true,passive:true});
+function show(){if(touching&&Date.now()-touching<2500){if(!showLater)showLater=setTimeout(function(){showLater=0;show()},600);return}var no=netBlock();if(no){$('bar').hidden=true;$('v').innerHTML=no;return}
+ show0()}
+// أوردر الكابتن ده ما نزلش على الكاشير: تنبيه ثابت لحد ما يدوس تمام
+function lostCap(){var el=document.getElementById('lostc'),seen=get('oro_lost').split(','),l=(M&&M.lost||[]).filter(function(o){return o.captain===who&&seen.indexOf(o.id)<0});if(!l.length||!who||view==='code'||view==='who'){if(el)el.remove();return}if(!el){el=document.createElement('div');el.id='lostc';el.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:40;max-height:45vh;overflow:auto;background:#b91c1c;color:#fff;border-radius:14px;padding:12px;font-weight:700';document.body.appendChild(el)}el.innerHTML='⚠️ أوردرك ما نزلش على الكاشير، راجعه وابعته تاني'+l.map(function(o){return '<div style="margin-top:6px">'+esc(o.table)+': '+esc(o.items)+'<br><small>'+esc(o.why)+'</small><br><button onclick="lostSeen(\''+esc(o.id)+'\')">تمام، شفت</button></div>'}).join('')}
+function lostSeen(id){put('oro_lost',get('oro_lost').split(',').concat([id]).slice(-40).join(','));lostCap()}
+setInterval(lostCap,3000);
+function show0(){var v=$('v'),b=$('bar');b.hidden=true;
+ if(view==='code'){v.innerHTML='<div class="r"><button onclick="say(\'\');start()">→</button><h2 style="flex:1">'+esc(who)+'</h2></div><input id="k" type="password" inputmode="numeric" maxlength="4" placeholder="الباسورد بتاعك"><button class="p" style="width:100%" onclick="login()">دخول</button>';return}
+ if(view==='who'){v.innerHTML='<h2>اختار اسمك</h2><div class="g">'+names.map(function(n,i){return '<button onclick="who=names['+i+'];say(\'\');go(\'code\')">'+esc(n)+'</button>'}).join('')+'</div>'+appBox();return}
+ if(!M)return;
+ if(isWatcher()&&(canOrder()?view==='tables'&&!ordering:view!=='staff')){view='tables';v.innerHTML='<div class="r"><h2 style="flex:1">'+esc(who)+' <small>v'+esc(ver)+'</small></h2><button onclick="say(\'\');logout()">خروج</button><button onclick="location.reload()">🔄</button></div>'+armBox()+toneBox()+readyHtml()+dashHtml()+(canOrder()?'<button class="p" style="width:100%;min-height:56px;font-size:18px;margin-bottom:8px" onclick="ordering=true;show()">📝 أخد أوردر</button>':'')+attBox()+'<button class="n" style="width:100%;margin-bottom:8px" onclick="pickStaff()">☕ ستاف ('+perkLabel()+')</button>'+nativeBox()+(pushOpen?pushBox0():M.topic?'<button class="n" style="width:100%" onclick="pushOpen=true;show()">🔔 إعدادات الإنذار</button>':'');return}
+ if(view!=='staff'&&(M.noOrder||[]).indexOf(who)>=0){view='tables';v.innerHTML='<div class="r"><h2 style="flex:1">'+esc(who)+' <small>v'+esc(ver)+'</small></h2><button onclick="say(\'\');logout()">خروج</button><button onclick="location.reload()">🔄</button></div>'+armBox()+toneBox()+readyHtml()+attBox()+boardHtml()+'<button class="p" style="width:100%;min-height:70px;font-size:20px;margin-bottom:8px" onclick="pickStaff()">☕ ستاف ('+perkLabel()+')</button>'+barHtml()+pushBox();barTick();return}
+ if(view==='newcard'){v.innerHTML=newCardHtml();return}
+ if(view==='cust'){if(!capCust){go('tables');return}v.innerHTML=custHtml();return}
+ if(view==='checks'){if(!canPrint()){go('tables');return}v.innerHTML=checksHtml();return}
+ if(view==='tables'){v.innerHTML='<div class="r"><h2 style="flex:1">'+esc(who)+' <small>v'+esc(ver)+'</small></h2><button onclick="say(\'\');logout()">خروج</button><button onclick="location.reload()">🔄</button></div>'+(isWatcher()?'<button class="p" style="width:100%;margin-bottom:8px" onclick="ordering=false;show()">📊 المتابعة</button>':'')+armBox()+toneBox()+readyHtml()+attBox()+boardHtml()+barHtml()+''+mainBox()+''+pushBox()+(M.shift?'':'<div class="c">مفيش شيفت مفتوح على الكاشير</div>')+M.halls.map(function(h,i){return '<h3>'+esc(h.name)+'</h3><div class="g">'+h.tables.map(function(t,j){var k=h.name+' '+t;return '<button class="'+(M.busy[k]?'busy':'')+'" onclick="pickT('+i+','+j+')">'+esc(t)+'</button>'}).join('')+'</div>'}).join('');return}
+ if(view==='shop'){v.innerHTML=shopHtml();return}
+ if(view==='staff'){v.innerHTML=staffHtml();return}
+ if(view==='guest'){v.innerHTML=guestHtml();return}
+ if(view==='menu'){v.innerHTML='<div class="r"><button onclick="go(\'tables\')">→</button><h2 style="flex:1">'+esc(table)+'</h2></div>'+(M.busy[table]?'<div class="c"><small>على الترابيزة: '+esc(M.busy[table])+'</small></div>':'')+(self?perkBox():psBox()+shopBox())+(String(table).indexOf('ضيافة - ')===0?'<div class="c" style="color:#86efac"><b>ضيافة: مش هيتحسب فلوس</b></div>':'')+'<input placeholder="🔍 بحث" value="'+esc(q)+'" oninput="q=this.value;showList()"><div id="l"></div>';showList();bar('<button class="p" onclick="go(\'cart\')">مراجعة الأوردر ('+count()+')</button>');return}
+ if(view==='cart'){v.innerHTML='<div class="r"><button onclick="go(\'menu\')">→</button><h2 style="flex:1">'+esc(table)+'</h2></div>'+(cart.map(line).join('')||'<div class="c">مفيش أصناف</div>')+(cart.length?'<textarea rows="2" maxlength="150" placeholder="ملاحظة على الأوردر كله" oninput="onote=this.value;ref=\'\'">'+esc(onote)+'</textarea>':'');if(cart.length)bar('<button class="p" onclick="send()">إرسال للكاشير</button>')}}
+function line(l,k){var i=item(l.id),sel=M.extras.filter(function(e){return l.x.indexOf(e[0])>=0});
+ return '<div class="c"><div class="r"><span><b>'+esc(i[1])+'</b></span><button onclick="chg('+k+',-1)">−</button><b>'+l.q+'</b><button onclick="chg('+k+',1)">+</button></div>'+
+ '<div>'+M.notes.map(function(n,x){return '<button class="n'+(l.n.indexOf(n)>=0?' on':'')+'" onclick="noteT('+k+','+x+')">'+esc(n)+'</button>'}).join('')+'</div>'+
+ '<input maxlength="100" placeholder="✏️ اكتب ملاحظة" value="'+esc(l.t)+'" oninput="cart['+k+'].t=this.value;ref=\'\'">'+
+ '<div>'+(M.extras.length?'<button class="n" onclick="cart['+k+'].open=!cart['+k+'].open;show()">➕ إضافات'+(sel.length?' ('+sel.length+')':'')+'</button>':'')+'<button class="n" onclick="dup('+k+')">⧉ واحد بملاحظة تانية</button></div>'+
+ (sel.length&&!l.open?'<small>'+sel.map(function(e){return esc(e[1])}).join(' + ')+'</small>':'')+
+ (l.open?'<div><input placeholder="🔍 بحث في الإضافات" oninput="findX(this)">'+M.extras.slice().sort(function(a,b){return (b[3]===i[2])-(a[3]===i[2])}).map(function(e){return '<button class="n'+(l.x.indexOf(e[0])>=0?' on':'')+'" onclick="extraT('+k+','+e[0]+')">'+esc(e[1])+' · '+e[2]+' ج</button>'}).join('')+'</div>':'')+'</div>'}
+function bar(h){$('bar').innerHTML=h;$('bar').hidden=false}
+function item(id){return M.menu.filter(function(i){return i[0]==id})[0]}
+function uniq(a){return a.filter(function(x,i){return a.indexOf(x)===i})}
+function showList(){var MN=String(table).indexOf('محلات - ')===0?M.menu:M.menu.filter(function(i){return i[3]!=='محلات'});var ds=uniq(MN.map(function(i){return i[2]}));if(ds.indexOf(dept)<0)dept=ds[0];var gs=uniq(MN.filter(function(i){return i[2]===dept}).map(function(i){return i[3]}));if(gs.indexOf(grp)<0)grp=gs[0];
+ var t=q.trim(),its=M.menu.filter(function(i){return t?i[1].indexOf(t)>=0:(i[2]===dept&&i[3]===grp)});
+ $('l').innerHTML=(t?'':'<div class="tabs">'+ds.map(function(d,x){return '<button class="'+(d===dept?'on':'')+'" onclick="dept=uniq(M.menu.map(function(i){return i[2]}))['+x+'];showList()">'+esc(d)+'</button>'}).join('')+'</div><div class="tabs">'+gs.map(function(g,x){return '<button class="'+(g===grp?'on':'')+'" data-g="'+esc(g)+'" onclick="grp=this.dataset.g;showList()">'+esc(g)+'</button>'}).join('')+'</div>')+(t?'':cardBox())+'<div class="items">'+its.map(function(i){return '<button onclick="add('+i[0]+')">'+esc(i[1])+'<small>'+i[4]+' ج'+(count(i[0])?' <b>× '+count(i[0])+'</b>':'')+'</small></button>'}).join('')+'</div>'}
+var psAsk='',cardOpen=0;
+function cardBox(){if(self||String(table).indexOf('محلات - ')===0)return '';if(capCust)return custBar();return cardOpen?'<div class="c"><b>⭐ كارت العميل</b><input id="ccode" inputmode="numeric" maxlength="4" placeholder="كود الكارت (4 أرقام)"><button class="p" style="width:100%" onclick="cardGo()">اربط على '+esc(table)+'</button></div>':'<button style="width:100%;margin-bottom:8px" onclick="cardOpen=1;showList()">⭐ كارت العميل</button>'}
+function cardGo(){var v=$('ccode').value.trim();if(!v){say('اكتب الكود',1);return}cardOpen=0;sendCap('card',{table:table,code:v})}
+function isRoom(){return !self&&(M.psRooms||[]).indexOf(table)>=0}
+function psBox(){if(!isRoom())return '';var p=(M.ps||{})[table];
+ if(p)return '<div class="c" style="border-color:#4cbb77"><b class="ok">🎮 العداد شغال: '+esc(p.mode)+'</b><br>بدأ الساعة '+hm(p.start)+'<br><small>الإيقاف والحساب من الكاشير</small></div>';
+ return '<div class="c" style="border-color:#4cbb77"><b>🎮 افتح الروم</b><div class="g" style="grid-template-columns:1fr 1fr;margin-top:8px">'+Object.keys(M.rates).map(function(k,i){return '<button class="'+(psAsk===k?'on':'')+'" onclick="psOpen('+i+')">'+(psAsk===k?'دوس تاني للتأكيد':esc(k)+'<br><small>'+M.rates[k]+' ج / ساعة</small>')+'</button>'}).join('')+'</div></div>'}
+function psOpen(i){var mode=Object.keys(M.rates)[i];if(sending)return;if(psAsk!==mode){psAsk=mode;show();return}
+ psAsk='';sending=true;var id=Date.now().toString(36)+Math.random().toString(36).slice(2,8),room=table,n=0;say('بيتفتح...');
+ var fail=function(){sending=false;say('ما وصلش. بص على الروم قبل ما تعيد',1);load(show)};
+ api({fn:'ps',ref:id,table:room,data:mode}).then(function(ok){if(!ok){fail();return}check()},fail);
+ function check(){api({fn:'status',ref:id}).then(function(r){if(r){sending=false;say(r,r.charAt(0)!=='✔');setTimeout(function(){load(show)},5500);return}if(++n>20){sending=false;say('الكاشير لسه مااستلمش، اتأكد إن البرنامج مفتوح',1);return}setTimeout(check,700)},fail)}}
+function pickSelf(){self=true;agree=0;table='طلب ليا';cart=[];onote='';ref='';q='';say('');go('menu')}
+function left(k){return Math.max(0,myMax()[k]-((M.used||{})[who]||{coffee:0,tea:0})[k])}
+function myMax(){return (M.maxBy||{})[who]||M.max}
+function perkLabel(){var m=myMax();return 'قهوة '+m.coffee+' • شاي '+m.tea}
+function perkBox(){var h='<div class="c"><b>المسموح ليك النهارده: قهوة '+left('coffee')+' • شاي '+left('tea')+'</b><div style="margin-top:8px">';['coffee','tea'].forEach(function(k){if(left(k))M.menu.forEach(function(i){if(M.perks[k].indexOf(i[0])>=0)h+='<button class="n" onclick="add('+i[0]+')">'+esc(i[1])+'</button>'})});return h+'</div><small>أي حاجة تانية أو زيادة بتتحسب عليك</small></div>'}
+function pickT(i,j){self=false;psAsk='';agree=0;var h=M.halls[i];table=h.name+' '+h.tables[j];cart=[];onote='';ref='';q='';say('');go('menu')}
+function fresh(id){return{id:id,q:1,n:[],t:'',x:[]}}
+function add(id){ref='';var l=cart.filter(function(l){return l.id===id&&!l.n.length&&!l.t&&!l.x.length})[0];if(l)l.q++;else cart.push(fresh(id));showList();bar('<button class="p" onclick="go(\'cart\')">مراجعة الأوردر ('+count()+')</button>')}
+function chg(k,d){ref='';cart[k].q+=d;if(cart[k].q<1)cart.splice(k,1);show()}
+function hm(t){return new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}
+var outAsk=false;
+function mmss(ms){var s=Math.round(Math.abs(ms)/1000);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+function brkText(){var b=(M.breaks||{})[who];if(!b||!b.cur)return '';var run=Date.now()+skew-b.cur.start,left=b.cur.len*6e4-run;return (left>=0?'⏳ فاضل '+mmss(left):'🚨 متأخر '+mmss(left))+'<br><small>النهارده '+Math.floor((b.used+run)/6e4)+' من 60 دقيقة</small>'}
+function brkBox(){var b=(M.breaks||{})[who];if(!b)return '';var left=Math.floor((36e5-b.used)/6e4),h='<div class="c">';
+ if(b.cur)h+='<h3 id="brk">'+brkText()+'</h3><button class="p" style="width:100%;min-height:60px;font-size:19px" onclick="brkGo(\'end\')">✅ رجعت (إلغاء البريك)</button>';
+ else h+='<b>☕ البريك • أخدت '+Math.ceil(b.used/6e4)+' من 60 دقيقة</b>'+(left>0?'<div style="margin:8px 0 4px">اختار مدة البريك:</div><div class="g">'+[15].filter(function(n){return n<=(M.breakMax||15)}).map(function(n){return '<button style="min-height:52px" onclick="brkGo(\'start\','+n+')">'+n+' د</button>'}).join('')+'</div>':'<div>خلصت ساعة البريك</div>');
+ return h+b.fines.map(function(f){return '<div style="color:#fca5a5">⚠️ غرامة '+f[0]+' ج: '+esc(f[1])+'</div>'}).join('')+'</div>'}
+function sendCap(fn,data){if(sending)return;sending=true;ref=Date.now().toString(36)+Math.random().toString(36).slice(2,8);say('لحظة...');
+ api({fn:fn,ref:ref,data:data}).then(function(ok){if(!ok){sending=false;say('ما اتسجلش، ادخل تاني',1);return}wait(0)},function(){sending=false;say('ما وصلش. دوس تاني',1)})}
+function brkGo(op,len){sendCap('break',{op:op,len:len})}
+setInterval(function(){var e=$('brk');if(e&&M)e.innerHTML=brkText()},1000);
+function pinShop(i,on){var n=i<0?String(shopName).trim():(on?M.shops:M.shopPins)[i];if(!n){say('اكتب اسم المحل',1);return}sendCap('shop',{name:n,pin:on?1:0})}
+function shopBox(){if(String(table).indexOf('محلات - ')!==0)return '';var h=M.menu.filter(function(i){return i[3]==='محلات'}).map(function(i){return '<button class="p" style="width:100%;min-height:56px;font-size:19px;margin-bottom:6px" onclick="add('+i[0]+')">☕ '+esc(i[1])+' • '+i[4]+' ج</button>'}).join('');return h?'<div class="c"><b>قهوة المحلات</b><div style="margin-top:8px">'+h+'</div></div>':''}
+function attBox(){var t=(M.att||{})[who];return brkBox()+'<div class="c">'+(t?'<div style="margin-bottom:8px">✅ حضرت الساعة '+hm(t)+'</div><button style="width:100%" onclick="att(\'out\')">'+(outAsk?'دوس تاني لتأكيد الانصراف':'🚪 تسجيل انصراف')+'</button>':'<button class="p" style="width:100%" onclick="att(\'in\')">🕘 تسجيل حضور</button>')+'</div>'}
+function att(dir){if(dir==='out'&&!outAsk){outAsk=true;show();setTimeout(function(){outAsk=false},5000);return}if(sending)return;outAsk=false;sending=true;ref=Date.now().toString(36)+Math.random().toString(36).slice(2,8);say('بيتسجل...');
+ leaving=dir==='out';api({fn:'att',ref:ref,dir:dir,time:Date.now()}).then(function(ok){if(!ok){sending=false;say('ما اتسجلش، ادخل تاني',1);return}wait(0)},function(){sending=false;say('ما وصلش. دوس تاني',1)})}
+var leaving=false,buzzAt=0,bell=null,bellSrc='',unlocked=false;
+var voiceOn=false,voiceDone={};
+function playVoice(id){voiceDone[id]=1;api({fn:'voice',data:id}).then(function(u){if(!u)return;bell=bell||new Audio();voiceOn=true;bellSrc=u;bell.src=u;bell.muted=false;bell.onended=function(){voiceOn=false;ringAt=Date.now()};var p=bell.play();if(p)p.then(function(){unlocked=true},function(){voiceOn=false;unlocked=false;voiceDone[id]=0})},function(){voiceDone[id]=0})}
+function play(src){if(voiceOn&&bell&&!bell.paused&&!bell.ended)return;voiceOn=false;bell=bell||new Audio();if(bellSrc!==src){bellSrc=src;bell.src=src}bell.muted=false;bell.currentTime=0;var p=bell.play();if(p)p.then(function(){unlocked=true},function(){})}
+// ملف صوت حقيقي: بيشتغل على الأيفون حتى وهو على الصامت
+function wav(){var rate=22050,n=Math.floor(rate*1.3),b=new Uint8Array(44+n*2),v=new DataView(b.buffer),txt=function(o,t){for(var i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+ txt(0,'RIFF');v.setUint32(4,36+n*2,true);txt(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);txt(36,'data');v.setUint32(40,n*2,true);
+ var notes=[[523.25,0],[659.25,.2],[783.99,.4]];for(var i=0;i<n;i++){var t=i/rate,x=0;for(var k=0;k<3;k++){var d=t-notes[k][1];if(d>0)x+=Math.sin(2*Math.PI*notes[k][0]*d)*Math.exp(-d*4.5)*Math.min(1,d/.03)*.13*volNow()}v.setInt16(44+i*2,x*32767,true)}
+ var s='';for(i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return 'data:audio/wav;base64,'+btoa(s)}
+function arm(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(unlocked||!window.Audio)return;
+ bell=bell||new Audio();if(!bellSrc){bellSrc=wav();bell.src=bellSrc}bell.muted=true;var p=bell.play();if(p)p.then(function(){bell.pause();bell.currentTime=0;bell.muted=false;unlocked=true;var x=$('arm');if(x)x.hidden=true},function(){bell.muted=false})}
+document.addEventListener('click',arm);document.addEventListener('touchend',arm);
+function ring(){try{navigator.vibrate&&navigator.vibrate([200,150,200])}catch(e){}if(toneNow()==='vib')return;try{play(toneWav('siren'))}catch(e){}}
+function testRing(){unlocked=true;ring();var x=$('arm');if(x)x.hidden=true;say('لو ما سمعتش صوت، علّي صوت الموبايل')}
+function armBox(){return unlocked?'':'<button id="arm" class="p" style="width:100%;margin-bottom:8px;background:#dc2626;color:#fff;border-color:#dc2626" onclick="testRing()">🔔 دوس هنا عشان الموبايل يرن</button>'}
+function warn(){var w=$('warn'),v=M&&key&&!isWatcher()?(M.idle||{})[who]:null;w.hidden=!v;if(!v){buzzAt=0;return}var t=(M.mine||{})[who]||[];
+ w.textContent='⚠️ بقالك '+v+' دقيقة من غير أوردر. انزل راجع '+(t.length?'ترابيزاتك: '+t.join('، '):'الترابيزات');if(Date.now()-buzzAt>60000){buzzAt=Date.now();ring()}}
+// طلبات المحطة (بار / مطبخ / شيشة) عند فريقها، والطلبات الجاهزة عند صاحب الأوردر
+var barTaken={},barTakenAt={},boardOpen=false,barGone={},barKnown={},barAt=0,sirenAt=0,readyAt=0,readyKnown={},skew=0,sirenSrc='';
+function myStation(){if(!M||!key||!M.team)return '';for(var k in M.team)if(M.team[k].indexOf(who)>=0)return k;return ''}
+// الرد الصوتي على المالك: يظهر بعد ما المالك يكلمني، ويوصل للمالك بس
+var rep=null,repUntil=0,repSeen={},repNote='',repNoteUntil=0;
+// السبب يتكتب على الزرار نفسه، عشان شاشة النداء ما تغطيهوش
+function repSay(t,ms){repNote=t;repNoteUntil=Date.now()+(ms||6000);repUntil=Math.max(repUntil,repNoteUntil);repBox()}
+function repBlock(){if(window.OroNative)return OroNative.recStart?'':'app';return navigator.mediaDevices&&(window.AudioContext||window.webkitAudioContext)?'':'https'}
+function repBox(){var b=$('rep');if(!key||!M){if(b)b.remove();return}
+ (M.msgs||[]).forEach(function(m){if(m.from==='المالك'&&!repSeen[m.id]){repSeen[m.id]=1;if(Date.now()+skew-m.at<6e5)repUntil=Date.now()+18e4}});
+ if(!rep&&Date.now()>repUntil){if(b)b.remove();return}
+ if(!b){b=document.createElement('button');b.id='rep';b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:45;min-height:60px;font-size:20px;font-weight:bold;border:0;border-radius:16px;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.5)';b.onclick=function(e){e.stopPropagation();var x=repBlock();if(x==='app')location.href='/oro.apk';else if(x==='https')location.href='https://orocafeowners.com/captain';else rep?repStop():repStart()};document.body.appendChild(b)}
+ var x=repBlock(),note=!rep&&Date.now()<repNoteUntil;b.style.background=rep?'#dc2626':x||note?'#b45309':'#15803d';b.textContent=rep?'⏺️ بتسجل... دوس للإرسال':note?repNote:x==='app'?'⬇️ حدّث التطبيق عشان ترد (دوس)':x==='https'?'🔒 دوس هنا عشان المايك يشتغل':'🎙️ رد على المالك'}
+function repSession(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
+function repStart(){
+ if(window.OroNative&&OroNative.recStart){var r=String(OroNative.recStart());if(r!=='ok'){repSay(r==='perm'?'وافق على المايك، وبعدين دوس تاني':'المايك ما فتحش، دوس تاني');return}rep={nat:1};rep.timer=setTimeout(repStop,15000);repBox();return}
+ var C=window.AudioContext||window.webkitAudioContext;
+ if(repBlock())return;
+ repSession('play-and-record');var ctx=new C(),r2={ctx:ctx,data:[]};
+ navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(st){r2.st=st;r2.src=ctx.createMediaStreamSource(st);r2.node=ctx.createScriptProcessor(4096,1,1);r2.node.onaudioprocess=function(e){r2.data.push(new Float32Array(e.inputBuffer.getChannelData(0)))};r2.src.connect(r2.node);r2.node.connect(ctx.destination);ctx.resume&&ctx.resume();rep=r2;r2.timer=setTimeout(repStop,15000);repBox()},function(){ctx.close();repSession('auto');repSay('المايك مرفوض، اسمح له من إعدادات الموبايل',9000)})}
+function repWav(r){var n=0;r.data.forEach(function(d){n+=d.length});var all=new Float32Array(n),o=0;r.data.forEach(function(d){all.set(d,o);o+=d.length});
+ var step=r.ctx.sampleRate/8000,len=Math.floor(n/step),buf=new Uint8Array(44+len*2),v=new DataView(buf.buffer),peak=.05;for(var i=0;i<n;i++)peak=Math.max(peak,Math.abs(all[i]));
+ function txt(at,t){for(var k=0;k<t.length;k++)buf[at+k]=t.charCodeAt(k)}txt(0,'RIFF');v.setUint32(4,36+len*2,true);txt(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);txt(36,'data');v.setUint32(40,len*2,true);
+ for(var j=0;j<len;j++)v.setInt16(44+j*2,Math.max(-1,Math.min(1,all[Math.floor(j*step)]*.95/peak))*32767,true);
+ var bin='';for(var k=0;k<buf.length;k+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(k,k+8192));return btoa(bin)}
+function repStop(){var r=rep;if(!r)return;rep=null;clearTimeout(r.timer);var audio='';
+ if(r.nat)audio=String(OroNative.recStop());else{r.node.disconnect();r.src.disconnect();r.st.getTracks().forEach(function(t){t.stop()});audio=repWav(r);r.ctx.close();repSession('auto')}
+ repSay('بيتبعت...');api({fn:'voiceReply',data:audio}).then(function(ok){repSay(ok?'✔ ردك وصل للمالك':'ما اتبعتش، دوس وسجّل تاني',4000)},function(){repSay('ما اتبعتش، دوس وسجّل تاني')})}
+setInterval(repBox,1000);
+var turnSeen={};
+// إنذار البار: سرينة مستمرة لحد ما يستلم، وزمارة كل 15 ثانية لما المهلة تخلص
+var alarmEl=null,alarmSrc={},alarmMode='',whistleAt=0;
+// نغمة هادية (جرس): الأوردر المستني = 3 نغمات وسكتة، والمتأخر = دينج دونج
+// النغمة وعلو الصوت من لوحة تحكم المالك
+var TONE={order:{d:16,a:.2,h:0,siren:[[440,0],[554,.13],[440,.42],[554,.55]],whistle:[[440,0],[554,.13],[440,.42],[554,.55],[440,1.1],[554,1.23]]},calm:{d:4,a:.22,siren:[[523,0],[659,.25]],whistle:[[523,0],[659,.25],[523,1],[659,1.25]]},drop:{d:9,a:.3,siren:[[880,0]],whistle:[[880,0],[880,.4]]},bell:{d:3.5,siren:[[784,0],[988,.18],[1175,.36]],whistle:[[1047,0],[784,.35],[1047,1.1],[784,1.45]]},soft:{d:2.5,siren:[[523,0],[659,.3]],whistle:[[659,0],[523,.4],[659,1.2],[523,1.6]]},beep:{d:14,siren:[[1319,0],[1319,.2],[1319,.4]],whistle:[[1568,0],[1568,.25],[1568,1.1],[1568,1.35]]}};
+var myTone={n:'',v:0},toneOpen=false,TNAMES=[['order','مكنة طلبات مكتومة'],['calm','هادي جداً'],['drop','نقطة'],['soft','ناعم'],['bell','جرس'],['beep','تنبيه قصير'],['vib','اهتزاز بس']];
+try{var sv=JSON.parse(localStorage.getItem('oro_tone'));if(sv)myTone=sv}catch(e){}
+function toneNow(){var n=myTone.n||(M&&M.tone);return n==='vib'||TONE[n]?n:'order'}
+function volNow(){return(myTone.v||(M&&M.vol)||30)/100}
+function toNative(){window.OroNative&&OroNative.setTone&&OroNative.setTone(myTone.n||'',myTone.v||0)}
+toNative();
+function pickTone(k,v){myTone[k]=v;try{localStorage.setItem('oro_tone',JSON.stringify(myTone))}catch(e){}toNative();unlocked=true;show();ring()}
+function toneBox(){if(!toneOpen)return '<button class="n" style="width:100%;margin-bottom:8px" onclick="toneOpen=true;show()">🎵 غيّر النغمة والصوت</button>';
+ var b=function(on,act,t){return '<button class="'+(on?'p':'n')+'" style="margin:3px" onclick="'+act+'">'+(on?'✔ ':'')+t+'</button>'};
+ return '<div class="c"><b>النغمة على تليفونك (دوس تسمعها)</b><div>'+TNAMES.map(function(a){return b(toneNow()===a[0],"pickTone('n','"+a[0]+"')",a[1])}).join('')+'</div><b>علو الصوت</b><div>'+[[10,'مكتوم خالص'],[30,'واطي'],[60,'متوسط'],[100,'عالي']].map(function(a){return b(Math.round(volNow()*100)===a[0],"pickTone('v',"+a[0]+")",a[1])}).join('')+'</div>'+(window.OroNative&&!OroNative.setTone?'<small style="color:#facc15">نزّل نسخة الابلكيشن الجديدة عشان اختيارك يشتغل والشاشة مقفولة</small>':'')+'<button style="width:100%;margin-top:6px" onclick="toneOpen=false;show()">تمام</button></div>'}
+function toneWav(kind){var name=TONE[toneNow()]?toneNow():'order',g=volNow(),k0=kind+name+g;if(alarmSrc[k0])return alarmSrc[k0];var T=TONE[name],rate=22050,sir=kind==='siren',sec=sir?3.5:2.4,n=Math.floor(rate*sec),b=new Uint8Array(44+n*2),v=new DataView(b.buffer),notes=T[sir?'siren':'whistle'];
+ function str(o,t){for(var i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)}str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);
+ for(var i=0;i<n;i++){var t=i/rate,x=0;for(var k=0;k<notes.length;k++){var d=t-notes[k][1],w=2*Math.PI*notes[k][0]*d;if(d>0)x+=(Math.sin(w)+(T.h===0?0:.25)*Math.sin(2*w))*Math.exp(-d*T.d)*Math.min(1,d/.015)}v.setInt16(44+i*2,Math.max(-1,Math.min(1,x*(T.a||.35)))*g*32767,true)}
+ var bin='';for(var j=0;j<b.length;j+=8192)bin+=String.fromCharCode.apply(null,b.subarray(j,j+8192));return alarmSrc[k0]='data:audio/wav;base64,'+btoa(bin)}
+var newSeen=null;
+// الويتر: أوردر اتضرب على الكاشير
+function waiterNews(){if(!M.waiterNew||myStation()||(M.captains||[]).indexOf(who)<0){newSeen=null;return}var l=(M.bar||[]).filter(function(t){return t.cash&&!t.done&&(!t.to.length||t.to.indexOf(who)>=0)}),first=!newSeen;newSeen=newSeen||{};var n=l.filter(function(t){return !newSeen[t.id]});n.forEach(function(t){newSeen[t.id]=1});if(!first&&n.length){say('🔔 أوردر جديد: '+n.map(function(t){return t.where}).join('، '));ring()}}
+function paintColor(){var s=$('ctlcss');if(!s){s=document.createElement('style');s.id='ctlcss';document.head.appendChild(s)}var c=M&&M.color;s.textContent=c?'button.on,button.p{background:'+c+'!important;color:#fff!important;border-color:'+c+'!important}':''}
+function barAlarm(mode){if(mode!==alarmMode){alarmMode=mode;whistleAt=0;if(alarmEl)alarmEl.pause()}if(!mode||!window.Audio)return;
+ if(voiceOn&&bell&&!bell.paused&&!bell.ended){if(alarmEl)alarmEl.pause();return}
+ if(Date.now()-whistleAt<(mode==='siren'?20000:30000))return;if(toneNow()==='vib'){whistleAt=Date.now();try{navigator.vibrate&&navigator.vibrate([200,150,200])}catch(e){}return}
+ alarmEl=alarmEl||new Audio();var src=toneWav(mode);if(alarmEl.getAttribute('src')!==src)alarmEl.src=src;alarmEl.loop=false;alarmEl.muted=false;alarmEl.volume=1;alarmEl.currentTime=0;whistleAt=Date.now();
+ try{navigator.vibrate&&navigator.vibrate([200,150,200])}catch(e){}var p=alarmEl.play();if(p)p.then(function(){unlocked=true},function(){whistleAt=0})}
+function armAlarm(){if(!window.Audio||(alarmEl&&!alarmEl.paused))return;alarmEl=alarmEl||new Audio();if(!alarmEl.getAttribute('src'))alarmEl.src=toneWav('siren');alarmEl.muted=true;var p=alarmEl.play();if(p)p.then(function(){if(!alarmMode){alarmEl.pause()}alarmEl.muted=false},function(){alarmEl.muted=false})}
+var armedAlarm=false;document.addEventListener('click',function(){if(!armedAlarm){armedAlarm=true;armAlarm()}});function myTurn(t){return !t.turn||t.turn===who}
+function barList(){var st=myStation();if(M)(M.bar||[]).forEach(function(t){if(barTaken[t.id])t.take=t.take||barTaken[t.id]});return st?(M.bar||[]).filter(function(t){return t.st===st&&!t.done&&!barGone[t.id]}):[]}
+function mine(t){return t.to.length?t.to.indexOf(who)>=0:(M.captains||[]).indexOf(who)>=0}
+function readyList(){return M&&key?(M.bar||[]).filter(function(t){return t.done&&!t.picked&&!barGone[t.id]&&mine(t)}):[]}
+function barAge(t){return Math.max(0,Math.floor((Date.now()+skew-t.at)/1000))}
+function barClock(s){return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+function what(t){return t.lines.map(function(x){return x.name+' ×'+x.qty}).join('، ')}
+function readyHtml(){return readyList().map(function(t){return '<div class="c" style="border:3px solid #22c55e;background:#06301a"><h3 style="margin:0">🔔 طلب '+esc(t.where)+' جاهز في '+esc(M.stations[t.st])+'</h3><div style="margin:6px 0">'+esc(what(t))+'</div><button class="p" style="width:100%" onclick="barAct(\''+t.id+'\',\'picked\')">✅ استلمت الطلب</button></div>'}).join('')}
+function waitLeft(t){return 0; // من غير أقل وقت: أول ما يخلص يدوس على طول
+ var at=t.takeAt||barTakenAt[t.id];return at?Math.max(0,Math.ceil((at+(t.min||60)*1000-Date.now()-skew)/1000)):0}
+function ticketLines(t){var note=function(s){return '<div style="background:#facc15;color:#111;border-radius:8px;padding:6px 10px;margin:4px 0;font-size:19px;font-weight:bold">📝 '+esc(s)+'</div>'};
+ return t.lines.map(function(x){return '<div style="font-size:21px;font-weight:bold">'+x.qty+' × '+esc(x.name)+'</div>'+(x.extras.length?'<div>+ '+esc(x.extras.join('، '))+'</div>':'')+(x.note?note(x.note):'')}).join('')+(t.note?note('الأوردر كله: '+t.note):'')}
+function doneBtn(t){var s='<button class="p" style="flex:1" ';if(t.take&&t.take!==who)return s+'disabled>🔒 '+esc(t.take)+' هو اللي يخلصه</button>';if(t.st==='bar'){if(!t.take)return s+'disabled>✅ خلصت (استلم الأول)</button>';var w=waitLeft(t);if(w)return s+'disabled data-wait="'+t.id+'">⏳ استنى '+barClock(w)+'</button>'}return s+'onclick="barAct(\''+t.id+'\',\'done\')">✅ خلصت الطلب</button>'}
+function boardHtml(){var me=(M.board||[]).filter(function(x){return x.n===who})[0],st=myStation(),d=(M.made||{})[who]||{orders:0,items:0,list:[]},h='';
+ function head(t,n){return '<b style="flex:1">'+t+': '+n.orders+' أوردر • '+n.items+' صنف</b>'}
+ if(st)h+='<div class="c"><div class="r">'+head('✅ '+esc(who)+'، اللي عملته النهارده',d)+(d.orders?'<button onclick="boardOpen=!boardOpen;show()">'+(boardOpen?'اقفل':'التفاصيل')+'</button>':'')+'</div>'+(boardOpen?d.list.map(function(x){return '<div style="border-top:1px solid #4443;padding:6px 0">'+hm(x.at)+' • <bdi>'+esc(x.where)+'</bdi><br><small>'+esc(x.what)+'</small></div>'}).join(''):'')+'</div>';
+ if(me&&(me.orders||!st))h+='<div class="c"><div class="r">'+head('📝 '+esc(who)+'، أوردراتك اللي أخدتها',me)+'</div></div>';
+ return h}
+function barHtml(){var st=myStation();if(!st)return '';var l=barList(),got=(M.bar||[]).filter(function(t){return t.st===st&&t.done&&t.doneBy===who});
+ return '<h3>طلبات '+esc(M.stations[st])+' ('+l.length+')</h3>'+((M.att||{})[who]?'':'<div class="c">سجّل حضورك الأول</div>')+(l.map(function(t){var s=barAge(t),late=s>=t.lim*60;
+ return '<div class="c"'+(late?' style="border:3px solid #ef4444;background:#450a0a"':'')+'><div class="r"><h3 style="flex:1;margin:0">'+esc(t.where)+'</h3><b class="bt" data-at="'+t.at+'" style="font-size:28px">'+barClock(s)+'</b></div><small>المهلة '+t.lim+' دقيقة'+(t.lim>6?' (زحمة)':'')+'</small>'+(late?'<div><b style="color:#fca5a5">🚨 إنت متأخر</b></div>':'')+ticketLines(t)+'<div class="r" style="margin-top:8px">'+(t.take?'<span style="flex:1">استلمه '+esc(t.take)+'</span>':myTurn(t)?'<button style="flex:1'+(t.turn?';border:3px solid #22c55e':'')+'" onclick="barAct(\''+t.id+'\',\'take\')">'+(t.turn?'👉 دورك، ':'')+'✋ أنا هعمله</button>':'<span style="flex:1">⏳ دور '+esc(t.turn)+'</span>')+doneBtn(t)+'</div></div>'}).join('')||'<div class="c">مفيش طلبات</div>')+
+ (got.length?'<h3>اللي خلصته (آخر ساعتين)</h3>':'')+got.slice(-20).reverse().map(function(t){return '<div class="c"><b>'+esc(t.where)+' • '+hm(t.done)+'</b>'+ticketLines(t)+'<div>'+(t.picked?(t.picked.by?'✔ '+esc(t.picked.by)+' استلم الطلب':'✔ اتسلم'):'⏳ جاهز، مستني الكابتن')+'</div></div>'}).join('')}
+// الدوسة بتبان فوراً، وبتفضل باينة لحد ما الكاشير يسجلها (بياخد كام ثانية)
+var barPend={};
+function barApply(){(M&&M.bar||[]).forEach(function(t){var p=barPend[t.id];if(!p)return;if(Date.now()-p.at>30000){delete barPend[t.id];delete barTaken[t.id];delete barTakenAt[t.id];return}
+ if(p.take&&!t.take){t.take=who;t.takeAt=p.take}if(p.done&&!t.done){t.done=p.done;t.doneBy=who}if(p.picked&&!t.picked)t.picked={by:who}})}
+function barAct(id,st){var t=(M.bar||[]).filter(function(t){return t.id===id})[0];if(!t)return;var old=barPend[id]||{},key1=st==='take'||st==='done'?st:'picked';if(old[key1])return;
+ var p=barPend[id]={take:old.take,done:old.done,picked:old.picked,at:Date.now()};p[key1]=Date.now()+skew;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}if(st==='take'){barAlarm('');window.OroNative&&OroNative.hush&&OroNative.hush(id)}if(st==='take'){barTaken[id]=who;barTakenAt[id]=p.take;if(bell)bell.pause()}barApply();show();
+ var undo=function(){delete barPend[id];if(st==='take'){delete barTaken[id];delete barTakenAt[id];t.take='';t.takeAt=0}else if(st==='done'){t.done=0;t.doneBy=''}else t.picked=null;say('ما وصلش، دوس تاني',1);load(show)};
+ api({fn:'bar',ref:'b'+st+id+Date.now(),data:{id:id,st:st}}).then(function(ok){if(!ok){undo();return}if(st!=='take'&&st!=='done')say('✔ استلمت طلب '+t.where)},undo)}
+function siren(){ring()}
+function barTick(){if(!M||!key||document.hidden){barAlarm('');return}waiterNews();var isBar=myStation()==='bar';var wb=document.querySelectorAll('[data-wait]'),ready=false;for(var w=0;w<wb.length;w++){var tk=(M.bar||[]).filter(function(t){return t.id===wb[w].getAttribute('data-wait')})[0],n=tk?waitLeft(tk):0;if(n)wb[w].textContent='⏳ استنى '+barClock(n);else ready=true}if(ready){var y=window.scrollY;show();window.scrollTo(0,y)}var l=barList(),fresh=false,open=false,late=false,now=Date.now(),redraw=false;
+ [].forEach.call(document.querySelectorAll('.bt'),function(e){e.textContent=barClock(barAge({at:+e.getAttribute('data-at')}))});
+ l.forEach(function(t){if(barTaken[t.id])t.take=t.take||barTaken[t.id];var mt=!t.take&&myTurn(t),tk=(t.turn||'')+'|'+(t.turnAt||0);if(turnSeen[t.id]!==tk){turnSeen[t.id]=tk;redraw=true;if(mt&&t.turn)fresh=true}if(!barKnown[t.id]){barKnown[t.id]=1;if(mt)fresh=true}if(mt)open=true;if(barAge(t)>=t.lim*60){if(mt)late=true;if(barKnown[t.id]<2){barKnown[t.id]=2;if(mt)sirenAt=0;redraw=true}}});
+ var r=readyList(),news=r.filter(function(t){return !readyKnown[t.id]});news.forEach(function(t){readyKnown[t.id]=1});
+ if(news.length){readyAt=0;if(view!=='tables')say('🔔 طلب جاهز: '+news.map(function(t){return t.where}).join('، '))}
+ if(redraw&&view==='tables')show();
+ if(isBar){var pend=l.some(function(t){return !t.take&&!barTaken[t.id]&&myTurn(t)}),over=l.some(function(t){return barAge(t)>=t.lim*60&&(t.take===who||(!t.take&&myTurn(t)))});
+  var nat=window.OroNative&&OroNative.alarms&&OroNative.alarms();barAlarm(nat?'':pend?'siren':over?'whistle':'');fresh=open=late=false}else barAlarm('');
+ if(late){if(now-sirenAt>30000){sirenAt=now;barAt=now;siren()}}else if(r.length&&now-readyAt>30000){readyAt=now;barAt=now;ring()}else if(fresh||(open&&now-barAt>40000)){barAt=now;ring()}}
+setInterval(barTick,1000)
+// المتصفح ما بيشغلش صوت من غير لمسة: لمسة واحدة أول ما الصفحة تفتح، وبعدها النداءات تشتغل لوحدها
+var lockS=null;function awake(){try{if(navigator.wakeLock&&!lockS&&!document.hidden)navigator.wakeLock.request('screen').then(function(l){lockS=l;l.addEventListener('release',function(){lockS=null})},function(){})}catch(e){}}
+document.addEventListener('click',awake);
+setInterval(function(){var x=$('arm'),need=!!key&&!unlocked&&!window.OroNative&&!!window.Audio;if(need&&!x){x=document.createElement('div');x.id='arm';x.style.cssText='position:fixed;inset:0;z-index:40;background:#151310;color:#f3ead8;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:30px;font-size:24px;font-weight:bold';x.innerHTML='<div style="font-size:80px">🔊</div>دوس هنا مرة واحدة<br><small>عشان النداء الصوتي يشتغل لوحده</small>';document.body.appendChild(x)}if(x)x.hidden=!need},1000);;
+function isWatcher(){return !!(M&&key&&(M.floor||(M.watchers||[]).indexOf(who)>=0))}
+var ordering=false,dashOpen='';
+function canOrder(){return (M.noOrder||[]).indexOf(who)<0}
+function dashTap(k){dashOpen=dashOpen===k?'':k;show()}
+function dashHtml(){var f=M.floor||{open:[],unpaid:[]},late=((M.late||{}).late||[]).filter(function(x){return x.open}),dot={g:'#16a34a',y:'#eab308',r:'#dc2626'},tiles='',det='',problem=false;
+ function tile(k,icon,title,num,c){tiles+='<button onclick="dashTap(\''+k+'\')" style="min-height:96px;margin:0;border:2px solid '+(dashOpen===k?'#d9b56b':dot[c])+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><span style="font-size:26px">'+icon+' <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+dot[c]+'"></span></span><b>'+title+'</b><span style="font-size:20px">'+num+'</span></button>'}
+ function row(a,b){return '<div class="c" style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px"><span>'+a+'</span><b style="white-space:nowrap">'+b+'</b></div>'}
+ var icons={bar:'☕',kitchen:'🍳',shisha:'💨'},sum=function(a){return Math.round(a.reduce(function(s,o){return s+o.total},0)*100)/100};
+ // المحطة ما تظهرش غير لو فيها طلب شغال، وتختفي أول ما يخلص
+ Object.keys(M.stations||{}).forEach(function(k){var t=M.stations[k],w=(M.bar||[]).filter(function(x){return x.st===k&&!x.done});if(!w.length)return;
+  var l=late.filter(function(x){return x.st===t}),slow=w.some(function(x){return Date.now()+skew-x.at>(x.lim||6)*3e4});if(l.length)problem=true;
+  tile(k,icons[k]||'•',esc(t),l.length?l.length+' متأخر':w.length+' شغال',l.length?'r':slow?'y':'g');
+  if(dashOpen===k)det=w.map(function(x){var m=Math.max(0,Math.floor((Date.now()+skew-x.at)/6e4)),bad=l.some(function(y){return y.id===x.id});return row((bad?'🔴 ':'🟡 ')+'<bdi>'+esc(x.where)+'</bdi> • '+esc(x.take||'محدش استلمه'),m+' د')}).join('')});
+ if(f.unpaid.length){problem=true;tile('unpaid','🧾','ما اتحصلتش',f.unpaid.length+' • '+sum(f.unpaid)+' ج','r');if(dashOpen==='unpaid')det=f.unpaid.map(function(o){return row('<bdi>'+esc(o.where)+'</bdi> • '+o.mins+' د',o.total+' ج')}).join('')}
+ if(f.open.length){tile('open','🪑','ترابيزات مفتوحة',f.open.length,'y');if(dashOpen==='open')det=f.open.map(function(o){return row('<bdi>'+esc(o.where)+'</bdi>',o.total+' ج')}).join('')}
+ var sf=f.staff||[];if(sf.length){tile('st','👥','طلبات الاستاف',sf.length,'y');if(dashOpen==='st')det=sf.map(function(x){return row('<b>'+esc(x.who)+'</b><br>'+esc(x.items),hm(x.at))}).join('')}
+ var here=f.present||[];tile('att','🕘','الحضور',here.length+' موجود','g');
+ if(dashOpen==='att')det=(f.att||[]).map(function(x){return row((x.dir==='in'?'🟢 حضور ':'🔴 انصراف ')+esc(x.n),hm(x.at))}).join('')||'<div class="c">لسه مفيش حد النهارده</div>';
+ var a=f.fin;
+ if(a!==undefined){tile('fin','💰','الحسابات',a?a.sales+' ج':'مفيش شيفت','g');
+  if(dashOpen==='fin')det=a?row('فتح الساعة',hm(a.start))+row('عدد الفواتير',a.count)+row('المبيعات المحصلة',a.sales+' ج')+Object.keys(a.by).map(function(k){return row('— '+esc(k),Math.round(a.by[k]*100)/100+' ج')}).join('')+row('المصروفات',a.exp+' ج')+row('المرتجعات',a.rets+' ج')+row('المفروض في الدرج',a.expected+' ج'):'<div class="c">مفيش شيفت مفتوح</div>'}
+ return (problem?'':'<div class="c" style="text-align:center;font-size:20px;color:#86efac;font-weight:bold">✅ الصالة تمام</div>')+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'+tiles+'</div>'+det}
+// حضور وانصراف جديد: يظهر ويتقال بالصوت (القديم وقت الدخول ما يتقالش)
+var attSeen=null,attWhoSeen='';
+function attNews(){var f=M&&M.floor;if(!f||!f.att){attSeen=null;return}if(attWhoSeen!==who){attWhoSeen=who;attSeen=null}
+ var first=!attSeen;if(first)attSeen={};var news=f.att.filter(function(x){var k=x.n+x.dir+x.at,n=!attSeen[k];attSeen[k]=1;return n}).reverse();if(first||!news.length)return;
+ var text=news.map(function(x){return (x.dir==='in'?'حضور ':'انصراف ')+x.n}).join('، ');say('🕘 '+text);
+ if(window.OroNative&&OroNative.announces&&OroNative.announces())return;
+ try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){var u=new SpeechSynthesisUtterance(text);u.lang='ar-EG';speechSynthesis.speak(u);return}}catch(e){}ring()}
+var spoke=false;document.addEventListener('click',function(){if(spoke)return;spoke=true;try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}});
+// إنذار الأوردر المتأخر: شاشة حمرا وصوت لحد ما تأكد إنك شفتها
+var lateSeen={},lateNow=[];try{lateSeen=JSON.parse(localStorage.getItem('oro_late')||'{}')}catch(e){}
+function lateAlarm(b){lateNow=b?b.late.filter(function(x){return x.open&&!lateSeen[x.id]}):[];var d=document.getElementById('latePop');
+  if(!lateNow.length){if(d)d.remove();return}
+  if(!d){d=document.createElement('div');d.id='latePop';d.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:24vh;z-index:30;background:#7f1d1d;color:#fff;border-radius:12px;display:flex;gap:8px;align-items:flex-start;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.4)';document.body.appendChild(d)}
+  d.innerHTML='<div style="flex:1;max-height:calc(24vh - 16px);overflow:auto">'+lateNow.map(function(x){return '<div>🚨 '+esc(x.st)+' • <bdi>'+esc(x.where)+'</bdi> • '+x.mins+' د • '+esc(x.who)+'</div>'}).join('')+'</div><button onclick="lateOk()" style="width:auto;min-height:0;margin:0;font-size:14px;padding:6px 12px;border-radius:8px;border:0;background:#fff;color:#7f1d1d">✕</button>';}
+function lateOk(){lateNow.forEach(function(x){lateSeen[x.id]=1});try{localStorage.setItem('oro_late',JSON.stringify(lateSeen))}catch(e){}var d=document.getElementById('latePop');if(d)d.remove()}
+function barCard(b){if(!b)return '';var bad=b.rows.filter(function(r){return r.late});return '<div class="c"'+(b.late.some(function(x){return x.open})?' style="border:3px solid #ef4444"':'')+'><b>⏱ تأخير النهارده (بار • مطبخ • شيشة)</b>'+(bad.map(function(r){return '<div>'+esc(r.n)+' ('+esc(r.st)+'): '+r.late+' مرة • أطول '+r.worst+' دقيقة</div>'}).join('')||(b.late.length?'':'<div>مفيش تأخير 👌</div>'))+b.late.slice(0,12).map(function(x){return '<small style="display:block;margin-top:6px">'+new Date(x.at).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})+' • '+esc(x.st)+' • <bdi>'+esc(x.where)+'</bdi> • '+esc(x.what)+' • '+esc(x.who)+' • '+x.mins+' د'+(x.open?' (لسه ما خلصش)':'')+'</small>'}).join('')+'</div>'}
+// القسم الرئيسي: محلات (تيك أواي) وستاف
+var shopName='',stq={},stn={};
+function canPrint(){return (M.printCap||[]).indexOf(who)>=0}
+function checksHtml(){return '<div class="r"><button onclick="go(\'tables\')">→</button><h2 style="flex:1">🧾 طباعة شيك</h2></div>'+((M.checks||[]).map(function(o){return '<div class="c"><b>'+esc(o.where)+'</b> — '+o.total+' ج'+(o.printed?' <small>(اتطبع قبل كده)</small>':'')+'<div><small>'+esc(o.items)+'</small></div><button class="p" style="width:100%" onclick="prn('+o.id+')">🖨️ اطبع الشيك</button></div>'}).join('')||'<div class="c">مفيش حساب مفتوح</div>')}
+function prn(id){if(sending)return;sending=true;var r0='p'+id+'-'+Date.now(),n=0;say('بيتبعت للطباعة...');
+ function fail(){sending=false;say('ما وصلش، دوس تاني',1)}
+ function wait(){api({fn:'status',ref:r0}).then(function(r){if(r){sending=false;say(r,r.charAt(0)!=='✔');load(show);return}if(++n>20){sending=false;say('الكاشير لسه مااستلمش',1);return}setTimeout(wait,700)},fail)}
+ api({fn:'print',ref:r0,data:id}).then(function(ok){if(ok)wait();else fail()},fail)}
+var ncN='',ncP='',capCust=null,sentCust=false;
+function newCardHtml(){return '<div class="r"><button onclick="say(\'\');go(\'tables\')">→</button><h2 style="flex:1">👤 العميل</h2></div><div class="c"><input id="ncp" inputmode="tel" placeholder="رقم الموبايل" value="'+esc(ncP)+'" oninput="ncP=this.value"><input id="ncn" placeholder="اسم العميل (لو جديد)" value="'+esc(ncN)+'" oninput="ncN=this.value"><button class="p" style="width:100%;min-height:60px" onclick="newCard()">طلّع الـ QR</button></div>'}
+function newCard(){var n=ncN.trim(),p=ncP.trim();if(!p){say('اكتب رقم الموبايل',1);return}sendCap('card',{op:'new',name:n,phone:p})}
+function custHtml(){var c=capCust;return '<div class="r"><button onclick="say(\'\');go(\'tables\')">→</button><h2 style="flex:1">⭐ '+esc(c.n)+'</h2></div><div class="c" style="text-align:center"><div>خلي العميل يمسح الكود بالكاميرا</div><img alt="QR" src="'+esc(c.qr)+'" style="width:100%;max-width:300px;background:#fff;border-radius:12px;padding:8px;margin:8px 0"><div style="font-size:34px;font-weight:900;letter-spacing:6px" dir="ltr">'+esc(c.code)+'</div><div>'+esc(c.st)+'</div></div><button class="p" style="width:100%;min-height:60px" onclick="say(\'\');go(\'tables\')">خد أوردره (اختار الترابيزة)</button><button style="width:100%;margin-top:8px" onclick="capCust=null;say(\'\');go(\'tables\')">من غير أوردر</button>'}
+function custBar(){return capCust?'<div class="c"><b>⭐ الأوردر الجاي هيتسجل على: '+esc(capCust.n)+'</b><div class="r" style="margin-top:8px"><button style="flex:1" onclick="go(\'cust\')">الـ QR</button><button style="flex:1" onclick="capCust=null;show()">إلغاء</button></div></div>':''}
+function mainBox(){return custBar()+'<button style="width:100%;min-height:56px;font-size:18px;margin-bottom:8px" onclick="say(\'\');go(\'newcard\')">👤 العميل (كارت و QR)</button>'+(canPrint()?'<button class="p" style="width:100%;min-height:64px;font-size:20px;margin-bottom:8px" onclick="say(\'\');go(\'checks\')">🧾 طباعة شيك</button>':'')+'<h3>القسم الرئيسي</h3><div class="r" style="margin-bottom:8px"><button style="flex:1;min-height:80px;font-size:20px" onclick="say(\'\');shopName=\'\';go(\'shop\')">🏪 محلات<br><small>تيك أواي من غير خدمة</small></button><button class="p" style="flex:1;min-height:80px;font-size:20px" onclick="pickStaff()">☕ ستاف<br><small>'+perkLabel()+'</small></button></div><button style="width:100%;min-height:64px;font-size:20px;margin-bottom:8px" onclick="say(\'\');go(\'guest\')">🎁 ضيافة <small>من غير حساب</small></button>'}
+function pickGuest(i){self=false;psAsk='';agree=0;table='ضيافة - '+M.guests[i];cart=[];onote='';ref='';q='';say('');go('menu')}
+function guestHtml(){return '<div class="r"><button onclick="go(\'tables\')">→</button><h2 style="flex:1">🎁 ضيافة لمين؟</h2></div><div class="g">'+(M.guests||[]).map(function(n,i){return '<button style="min-height:64px;font-size:19px" onclick="pickGuest('+i+')">'+esc(n)+'</button>'}).join('')+'</div>'}
+function pickShop(name){name=String(name||'').trim().slice(0,40);if(!name){say('اكتب اسم المحل',1);return}self=false;psAsk='';agree=0;table='محلات - '+name;cart=[];onote='';ref='';q='';say('');go('menu')}
+function shopHtml(){return '<div class="r"><button onclick="go(\'tables\')">→</button><h2 style="flex:1">🏪 محلات</h2></div><input id="sn" maxlength="40" placeholder="اسم المحل" value="'+esc(shopName)+'" oninput="shopName=this.value"><div class="r" style="margin-bottom:8px"><button class="p" style="flex:2" onclick="pickShop(shopName)">ابدأ الأوردر</button><button style="flex:1" onclick="pinShop(-1,1)">📌 ثبّت</button></div>'+((M.shopPins||[]).length?'<h3>📌 الأسامي الثابتة</h3>'+M.shopPins.map(function(n,i){return '<div class="r" style="margin-bottom:6px"><button style="flex:1;min-height:52px;font-size:18px" onclick="pickShop(M.shopPins['+i+'])">'+esc(n)+'</button><button onclick="pinShop('+i+',0)">✖</button></div>'}).join(''):'')+'<h3>آخر محلات</h3>'+(M.shops||[]).map(function(n,i){return (M.shopPins||[]).indexOf(n)>=0?'':'<div class="r" style="margin-bottom:6px"><button style="flex:1" onclick="pickShop(M.shops['+i+'])">'+esc(n)+'</button><button onclick="pinShop('+i+',1)">📌</button></div>'}).join('')}
+function pickStaff(){self=true;agree=0;table='ستاف';cart=[];onote='';ref='';stq={};stn={};say('');go('staff')}
+function stTotal(k){return M.staffItems.reduce(function(s,i){return s+(i[2]===k?stq[i[0]]||0:0)},0)}
+function stAdd(x,d){var i=M.staffItems[x],v=(stq[i[0]]||0)+d;if(v<0||(d>0&&stTotal(i[2])>=left(i[2])))return;stq[i[0]]=v;ref='';show()}
+function stNote(x,n){var id=M.staffItems[x][0];toggle(stn[id]=stn[id]||[],M.notes[n]);ref='';show()}
+function staffHtml(){return '<div class="r"><button onclick="go(\'tables\')">→</button><h2 style="flex:1">ستاف • '+esc(who)+'</h2></div>'+M.staffItems.map(function(i,x){var k=i[2],v=stq[i[0]]||0,rest=left(k),full=stTotal(k)>=rest;
+ return '<div class="c"><div class="r"><b style="flex:1;font-size:21px">'+esc(i[1])+'</b><b style="color:#86efac">0 ج</b></div><small>مسموح '+myMax()[k]+' في اليوم'+(rest<=0?' • خلصت المسموح النهارده':' • فاضلك '+(rest-stTotal(k)))+'</small><div class="r" style="justify-content:center;margin-top:8px"><button onclick="stAdd('+x+',-1)">−</button><b style="font-size:26px;min-width:40px;text-align:center">'+v+'</b><button onclick="stAdd('+x+',1)"'+(full?' disabled style="opacity:.3"':'')+'>+</button></div>'+(v?'<div>'+M.notes.map(function(n,y){return '<button class="n'+((stn[i[0]]||[]).indexOf(n)>=0?' on':'')+'" onclick="stNote('+x+','+y+')">'+esc(n)+'</button>'}).join('')+'</div>':'')+'</div>'}).join('')+'<button class="p" style="width:100%" onclick="stSend()">إرسال</button>'}
+function stSend(){if(sending)return;cart=M.staffItems.filter(function(i){return stq[i[0]]}).map(function(i){return{id:i[0],q:stq[i[0]],n:stn[i[0]]||[],t:'',x:[]}});if(!cart.length){say('اختار الأول',1);return}send()}
+var cur=0,ringAt=0,done={},told={};
+function tell(id,st){return api({fn:'msg',ref:'m'+st+id,data:{id:id,st:st}})}
+function unread(){return (M&&key&&M.msgs||[]).filter(function(m){return !done[m.id]})}
+// كل الرسايل اللي ما اتأكدتش، الأحدث فوق
+function inbox(){var l=unread().slice().reverse(),p=$('pop');if(!l.length){p.hidden=true;cur=0;return}p.className=isWatcher()?'mini':'';
+ var sig=l.map(function(m){return m.id}).join();
+ if(cur!==sig){cur=sig;ringAt=0;p.innerHTML='<div style="font-size:64px">📣</div>'+l.slice(0,4).map(function(m){return '<div>رسالة من '+esc(m.from)+' • '+hm(m.at)+'</div><p>'+esc(m.text)+'</p>'+(m.voice?'<button onclick="playVoice(\''+m.id+'\')">▶️ اسمع النداء</button> ':'')}).join('')+'<button onclick="seenAll()">تمام، شفتها</button>';p.hidden=false}
+ l.forEach(function(m){if(!m.got&&!told[m.id]){told[m.id]=1;tell(m.id,'got').catch(function(){told[m.id]=0})}});
+ var v=l.filter(function(m){return m.voice&&!voiceDone[m.id]})[0];if(voiceOn&&bell&&!bell.paused&&!bell.ended)return;
+ if(v&&window.OroNative&&OroNative.speaks&&OroNative.speaks()){voiceDone[v.id]=1;ringAt=Date.now();return}  if(v){try{!isWatcher()&&navigator.vibrate&&navigator.vibrate([200,150,200])}catch(e){}ringAt=Date.now();playVoice(v.id);return}
+ if(!isWatcher()&&Date.now()-ringAt>(l.some(function(m){return m.voice})?30000:20000)){ringAt=Date.now();ring()}}
+function seenAll(){var l=unread();l.forEach(function(m){tell(m.id,'seen').then(function(ok){if(ok){done[m.id]=1;cur=0;inbox()}},function(){})})}
+setInterval(function(){if(cur&&!document.hidden)inbox()},1000);
+var pushOpen=false;
+function appBox(){var ua=navigator.userAgent;if(/OROApp/.test(ua)||navigator.standalone)return '';
+ if(/Android/i.test(ua))return '<a href="/oro.apk" style="display:block;text-align:center;color:#d9b56b;margin:10px 0">⬇️ نزّل تطبيق الأندرويد</a>';
+ if(/iPhone|iPad/i.test(ua))return '<div class="c">📱 عشان يبقى تطبيق: افتح الصفحة في Safari ← زرار المشاركة ← <b>Add to Home Screen</b></div>';return ''}
+var watched='';
+function nativeBox(){if(window.OroNative)return (OroNative.speaks?'':'<div class="c"><b>📲 فيه تحديث للتطبيق: النداء أعلى ويوصل على طول</b><a href="/oro.apk" style="display:block;color:#d9b56b;margin-top:8px">⬇️ حدّث التطبيق</a></div>')+'<button class="n" style="width:100%;margin-bottom:8px" onclick="OroNative.setup()">📲 ظبط إشعارات الشاشة</button>';if(/OROApp/.test(navigator.userAgent))return '<div class="c"><b>📲 فيه تطبيق جديد بإشعارات على الشاشة</b><p>افتح Chrome واكتب:</p><p dir="ltr"><b style="user-select:all">'+location.host+'/oro.apk</b></p></div>';return ''}
+function pushBox(){return nativeBox()+pushBox0()}
+function pushBox0(){if(!M.topic)return '';if(!pushOpen&&get('oro_push')===M.topic)return '<button class="n" style="width:100%" onclick="pushOpen=true;show()">🔔 إعدادات الإنذار</button>';
+ var android=/Android/i.test(navigator.userAgent);
+ return '<div class="c"><b>🔔 خلي الإنذار يوصلك والتليفون مقفول</b><p>١. نزّل تطبيق <b>ntfy</b> من '+(android?'Google Play':'App Store')+'<br>٢. انسخ القناة بتاعتك<br>٣. في ntfy دوس + والزقها واشترك'+(android?' (وفعّل Instant delivery)':'')+'</p><input id="tp" readonly value="'+esc(M.topic)+'"><button class="p" style="width:100%;margin-bottom:8px" onclick="copyT()">📋 نسخ القناة</button><button style="width:100%" onclick="put(\'oro_push\',M.topic);pushOpen=false;show()">ظبطته خلاص</button></div>'}
+function copyT(){var i=$('tp');i.focus();i.select();i.setSelectionRange(0,99);try{document.execCommand('copy');say('اتنسخت')}catch(e){say('علّم عليها وانسخها',1)}}
+function findX(el){var t=el.value.trim();[].forEach.call(el.parentNode.querySelectorAll('button'),function(b){b.hidden=b.textContent.indexOf(t)<0})}
+function dup(k){ref='';cart.splice(k+1,0,fresh(cart[k].id));show()}
+function toggle(a,v){var i=a.indexOf(v);if(i<0)a.push(v);else a.splice(i,1)}
+function noteT(k,x){ref='';toggle(cart[k].n,M.notes[x]);show()}
+function extraT(k,id){ref='';toggle(cart[k].x,id);show()}
+function send(){if(sending||!count())return;var sig=JSON.stringify([cart.map(function(l){return[l.id,l.q,l.x]})]);if(sig!==agreeSig)agree=0;agreeSig=sig;sending=true;ref=ref||Date.now().toString(36)+Math.random().toString(36).slice(2,8);say('بيتبعت...');
+ var lines=cart.map(function(l){return{item:l.id,qty:l.q,note:l.n.concat(l.t.trim()?[l.t.trim()]:[]).join('، '),extras:l.x}});
+ api({fn:'send',ref:ref,table:table,captain:who,self:self,ok:agree,note:onote.trim(),lines:lines,cust:(sentCust=!!(capCust&&!self&&/^(?!محلات - |ضيافة - )/.test(table)))?capCust.code:''}).then(function(ok){if(!ok){sending=false;say('ما اتبعتش، ادخل بالكود تاني',1);return}wait(0)},function(){sending=false;say('ما وصلش. دوس إرسال تاني',1)})}
+function wait(n){api({fn:'status',ref:ref}).then(function(r){if(r){sending=false;var ex=r.split('\u0002');r=ex[0];if(ex[1]){ref='';capCust=JSON.parse(ex[1]);ncN=ncP='';say(r);go('cust');return}if(r.charAt(0)==='✔'){if(sentCust){capCust=null;sentCust=false}if(leaving&&myStation()){leaving=false;ref='';logout();say(r+' — اتقفل الأبلكيشن');return}leaving=false;cart=[];onote='';ref='';agree=0;say(r);load(function(){go(view==='shop'?'shop':'tables')})}else{ref='';say(r,1);var x=r.match(/هيتحسب عليك ([0-9.]+)/);if(x){agree=+x[1];bar('<button class="p" onclick="send()">موافق، احسبها عليا ('+agree+' ج)</button>')}}return}
+ if(n>20){sending=false;say('الكاشير لسه مااستلمش. اتأكد إن البرنامج مفتوح، ودوس إرسال تاني',1);return}setTimeout(function(){wait(n+1)},700)},function(){sending=false;say('الاتصال قطع، دوس إرسال تاني',1)})}
+key=get('oro_cap');who=get('oro_who');if(key&&who){view='wait';$('v').innerHTML='<div class="c">بيفتح... لو طوّل اتأكد إن الكاشير مفتوح وإنك على واي فاي المحل</div><button style="width:100%" onclick="logout()">خروج</button>';load(function(){go(view==='shop'?'shop':'tables')})}else start();
+setInterval(function(){if(!document.hidden)refresh()},4000);
+</script></body>
+<!--oro v180--></html>
