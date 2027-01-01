@@ -25,16 +25,20 @@ var QUICK=['روح على الترابيزات حالًا','اتحرك، فيه 
 var REASONS=['غلطة في الأوردر','الزبون رجّعه','اتأخر','الصنف خلص'];
 function $(i){return document.getElementById(i)}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function get(){try{return localStorage.getItem('oro_boss')||''}catch(e){return''}}function put(k){try{localStorage.setItem('oro_boss',k)}catch(e){}}
+function get(){if(AS)return AS.code;try{return localStorage.getItem('oro_boss')||''}catch(e){return''}}function put(k){if(AS)return;try{localStorage.setItem('oro_boss',k)}catch(e){}}
 function say(t,bad){$('msg').textContent=t;$('msg').style.color=bad?'#d6283f':'#0b8a5a'}
 function m(v){return (Math.round(v*100)/100).toLocaleString('en-US')+' ج'}
 function hm(t){return new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}
 function dt(t){return new Date(t).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'numeric'})}
 function span(ms){var n=Math.max(0,Math.round(ms/60000));return Math.floor(n/60)+' س و '+n%60+' د'}
-function role(){try{return localStorage.getItem('oro_role')||''}catch(e){return''}}
+var AS=null;try{AS=JSON.parse(sessionStorage.getItem('oro_as')||'null')}catch(e){}
+function asBack(){try{sessionStorage.removeItem('oro_as')}catch(e){}location.href='/'}
+function asBar(t){if(document.getElementById('asbar'))return;var d=document.createElement('div');d.id='asbar';d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#1f2937;color:#fff;border-radius:12px;padding:8px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px';var s=document.createElement('span');s.textContent=t;var b=document.createElement('button');b.textContent='رجوع للمالك';b.style.cssText='width:auto;margin:0;padding:6px 10px';b.onclick=asBack;d.appendChild(s);d.appendChild(b);document.body.appendChild(d);document.body.style.paddingBottom='70px'}
+if(AS&&AS.role==='cap')AS=null;
+function role(){if(AS)return AS.role==='acc'?'acc':'';try{return localStorage.getItem('oro_role')||''}catch(e){return''}}
 function asAcc(){return role()==='acc'}
 function setRole(r){try{localStorage.setItem('oro_role',r)}catch(e){}login()}
-function api(b){b.captain=asAcc()?'المحاسب':BOSS;b.code=key;try{b.user=localStorage.getItem('oro_user_'+role())||''}catch(e){}var c=window.AbortController?new AbortController():null,t=setTimeout(function(){c&&c.abort()},8000);
+function api(b){b.captain=asAcc()?'المحاسب':BOSS;b.code=key;try{b.user=AS?AS.user:localStorage.getItem('oro_user_'+role())||''}catch(e){}var c=window.AbortController?new AbortController():null,t=setTimeout(function(){c&&c.abort()},8000);
  return fetch('/capi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),signal:c?c.signal:undefined}).then(function(r){clearTimeout(t);if(r.status===429){say('باسورد غلط كتير، استنى 5 دقايق',1);throw 429}return r.json()})}
 function waiting(t){document.body.className='';$('v').innerHTML='<h2>ORO المدير</h2><div class="c">'+t+'</div><button class="p" style="width:100%;margin-bottom:8px" onclick="open_()">حاول تاني</button><button style="width:100%" onclick="out()">خروج</button>'}
 function open_(){say('');waiting('بيفتح...');load()}
@@ -43,11 +47,11 @@ function fix(d){['report','shifts','opened','trees','msgs','orders','open','hall
 function selfUpdate(v){var h=document.documentElement.innerHTML.match(new RegExp('<!'+'--oro v(\\d+)-->'));if(!h||!v||+v<=+h[1]||document.getElementById('dlg')||/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName))return;
  try{if(Date.now()-(+sessionStorage.getItem('oro_rl')||0)<300000)return;sessionStorage.setItem('oro_rl',Date.now())}catch(e){return}location.reload()}
 function load(then){var k=key;return api({fn:'menu'}).then(function(d){if(d)selfUpdate(d.ver);if(d&&d.color!==undefined){['--w','--w2'].forEach(function(v){if(d.color)document.documentElement.style.setProperty(v,d.color);else document.documentElement.style.removeProperty(v)})}
-  if(k!==key)return;if(!d){key='';D=null;put('');login();say('الباسورد غلط',1);return}if(!d.ok){if(!D)waiting('الكاشير لسه ماجهزش. افتح برنامج الكاشير، وهيفتح لوحده.');return}put(key);D=fix(d);if(window.OroNative&&watched!==key+asAcc()){watched=key+asAcc();OroNative.watch(location.origin,asAcc()?'المحاسب':BOSS,key)}stale();lateAlarm(D.bar);try{if(then)then();else show()}catch(x){say('خطأ في العرض: '+x,1)}},function(e){if(e===429)return;say('مش واصل للكاشير. اتأكد إنك على واي فاي المحل',1);if(!D)waiting('مش واصل للكاشير. هيحاول تاني لوحده.')})}
+  if(k!==key)return;if(!d){key='';D=null;put('');login();say('الباسورد غلط',1);return}if(!d.ok){if(!D)waiting('الكاشير لسه ماجهزش. افتح برنامج الكاشير، وهيفتح لوحده.');return}put(key);D=fix(d);if(window.OroNative&&!AS&&watched!==key+asAcc()){watched=key+asAcc();OroNative.watch(location.origin,asAcc()?'المحاسب':BOSS,key)}stale();lateAlarm(D.bar);try{if(then)then();else show()}catch(x){say('خطأ في العرض: '+x,1)}},function(e){if(e===429)return;say('مش واصل للكاشير. اتأكد إنك على واي فاي المحل',1);if(!D)waiting('مش واصل للكاشير. هيحاول تاني لوحده.')})}
 function stale(){var w=$('stale'),t='';if(D.err)t='⚠️ الكاشير فيه خطأ: '+D.err;else if(D.age>20)t='⚠️ برنامج الكاشير مش بيبعت دلوقتي. افتحه، ولو فيه رسالة على الشاشة دوس موافق. اللي هتبعته مش هيتنفذ غير لما يرجع.';w.textContent=t;w.hidden=!t}
 function login(){document.body.className='';$('v').innerHTML='<div class="tabs"><button class="'+(asAcc()?'':'on')+'" onclick="setRole(\'\')">مدير الصالة</button><button class="'+(asAcc()?'on':'')+'" onclick="setRole(\'acc\')">المحاسب</button></div><h2>'+(asAcc()?'المحاسب':'مدير الصالة: '+BOSS)+'</h2><input id="u" autocapitalize="off" autocorrect="off" placeholder="اليوزر (لو معمول)"><input id="k" type="password" placeholder="الباسورد"><button class="p" style="width:100%" onclick="key=$(\'k\').value;try{localStorage.setItem(\'oro_user_\'+role(),$(\'u\').value.trim())}catch(e){};open_()">دخول</button>'}
 var watched='';
-function out(){watched='';window.OroNative&&OroNative.stop();$('stale').hidden=true;key='';D=null;put('');sel=sh=null;say('');login()}
+function out(){if(AS)return asBack();watched='';window.OroNative&&OroNative.stop();$('stale').hidden=true;key='';D=null;put('');sel=sh=null;say('');login()}
 function box(t,v,c){return '<div class="c"><small>'+t+'</small><b class="'+(c||'')+'">'+v+'</b></div>'}
 function line2(a,b,c){return '<div class="c r"><span>'+a+'</span><b class="'+(c||'')+'">'+b+'</b></div>'}
 function cls(o){return o.st==='لسه'?'no':o.st==='اتحصل'?'ok':''}
@@ -263,7 +267,7 @@ function show(){if(!D)return;document.body.className=asAcc()?'acc':'';if(!asAcc(
  (tab==='orders'?bar([['all','الكل'],['اتحصل','اتحصل'],['لسه','ما اتحصلش'],['ملغي','ملغي']],filter,'setF'):'')+(tab==='acc'?bar(D.trees.map(function(t,i){return [String(i),t.name]}),String(per),'setP')+(asAcc()?'<button class="p" style="width:100%;margin-bottom:8px" onclick="makeXlsx()">⬇️ نزّل Excel</button>':''):'')+
  (tab==='orders'||tab==='staff'?'<input id="q" placeholder="🔍 بحث" value="'+esc(q)+'" oninput="q=this.value;$(\'l\').innerHTML=view()">':'')+'<div id="l">'+(sh!==null&&(tab==='shifts'||tab==='sum')?shift():view())+'</div>';
  $('v').innerHTML=(sel===null?lowBox(D.low):'')+h;if(typing&&$('q')){$('q').focus();$('q').setSelectionRange(q.length,q.length)}window.scrollTo(0,y)}
-key=get();if(key)open_();else login();
+key=get();if(AS)asBar('داخل بصلاحية المالك');if(key)open_();else login();
 setInterval(function(){if(key&&!document.hidden&&!busy)load(!D?undefined:function(){var a=document.activeElement;if(sel===null&&!(a&&a.id==='mt'))show()})},5000);
 </script></body>
-<!--oro v201--></html>
+<!--oro v202--></html>

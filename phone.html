@@ -80,7 +80,7 @@ a.send{display:inline-block;text-decoration:none;font-weight:800;border-radius:1
 <script>
 var to='',text='',QUICK=['روح على الترابيزات حالًا','اتحرك، فيه زبون مستني','تعالى لي دلوقتي','راجع الأوردر بتاعك','سيب الموبايل وركز في الشغل','روح الدور اللي فوق','انزل تحت'];
 var key='',D=null,tab='over',open=null,q='',dFrom='',dTo='',cashier='';
-var MENU=[['','',[['over','▦ نظرة عامة'],['cost','🍽️ المنيو والتكلفة والربح'],['ret','↩️ مرتجع شيك'],['shr','🧾 شيفت كل كاشير']]],
+var MENU=[['','',[['over','▦ نظرة عامة'],['pass','🔐 الباسوردات والدخول'],['cost','🍽️ المنيو والتكلفة والربح'],['ret','↩️ مرتجع شيك'],['shr','🧾 شيفت كل كاشير']]],
 ['inv','📦 المخزون والتكاليف',[['mats','المخازن'],['made','المصنّعات'],['recipe','إدارة الريسبي'],['count','تقرير الجرد والعجز'],['waste','الهالك'],['moves','حركة المخزن'],['rets','المرتجعات']]],
 ['buy','🚚 الموردون والمشتريات',[['sup','الموردون'],['bills','فواتير المشتريات'],['buys','مشتريات الخامات']]],
 ['day','⚡ التشغيل اليومي',[['voice','🎙️ نداء صوتي'],['now','مراقبة الكاشير لايف'],['delays','تأخيرات الطلبات'],['checks','🧾 طباعة شيك'],['cam','📷 متابعة الشيكات'],['menu','إدارة المنيو'],['tables','إدارة الطاولات'],['msg','رسالة للكابتن']]],
@@ -232,6 +232,15 @@ function attDlg(){var d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).
 function staffDel(i){var n=E(D.live).staff[i].name;ask('حذف '+n+'؟',[],function(){act('staffDel',{name:n},'حذف '+n)})}
 var stab='users';
 var ROLES={owner:'المالك',price:'مالك: مشاهدة وتعديل أسعار',view:'مالك: مشاهدة بس',boss:'مدير الصالة',acc:'المحاسب'};
+// المالك بيدخل على أي صفحة من غير ما يكتب حاجة تاني. البيانات بتفضل في الجلسة دي بس
+function openAs(role,i){var k=key.split('\n'),a={role:role,user:k.length>1?k[0]:'',code:k.length>1?k[1]:k[0],who:i==null?'':PS[i]};try{sessionStorage.setItem('oro_as',JSON.stringify(a))}catch(e){return alert_('المتصفح مانع الحفظ المؤقت')}location.href=role==='cap'?'/captain':'/manager'}
+function pinDlg(i){ask('باسورد جديد لـ '+PS[i],[['pin','4 أرقام','tel','']],function(d){act('pinSet',{name:PS[i],pin:d.pin},'باسورد '+PS[i])})}
+function passHtml(L){if(D.perm&&D.perm!=='full')return card('الصفحة دي للمالك بس');var e=L.erp;if(!e)return card('حدّث برنامج الكاشير عشان القسم ده يظهر');window.PS=(e.staff||[]).map(function(x){return x.name});
+ var u=L.users||[];
+ return cardT('افتح أي صفحة',btn('صفحة مدير الصالة',"openAs('boss')",'p')+btn('صفحة المحاسب',"openAs('acc')",'p'),'من غير ما تكتب باسورد تاني')+
+ cardT('الكباتن والموظفين',PS.map(function(n,i){return '<div style="margin-bottom:10px"><b>'+esc(n)+'</b><div class="tools" style="margin-top:6px">'+btn('افتح صفحته',"openAs('cap',"+i+')','p')+btn('غيّر الباسورد','pinDlg('+i+')')+'</div></div>'}).join(''),'الباسورد الجديد بيلغي القديم على طول')+
+ loginsCard(e.logins||[])+
+ cardT('باسوردات الكاشيرين',u.map(function(n,i){return '<div style="margin-bottom:10px"><b>'+esc(n)+'</b><div class="tools" style="margin-top:6px">'+btn('غيّر الباسورد','userDlg('+i+')')+'</div></div>'}).join('')||'<small>مفيش</small>')}
 function loginsCard(l){window.LG=l;return cardT('يوزرات الموبايل',(l.length?l.map(function(x,i){return '<div style="margin-bottom:12px"><b>'+ROLES[x.role]+' • <bdi>'+esc(x.user)+'</bdi></b><div class="tools" style="margin-top:6px"><button class="p sm" onclick="loginDlg('+i+')">غيّر الباسورد</button><button class="sm" onclick="loginDel('+i+')">حذف</button></div></div>'}).join(''):'<div>لسه شغالين بالأكواد القديمة</div>')+'<button class="p" onclick="loginDlg(-1)">+ يوزر جديد</button>','حد نسي الباسورد؟ دوس غيّر الباسورد واكتب الجديد، من غير القديم. ولو كتبت يوزر موجود في «يوزر جديد» بيتغير باسورده وصلاحيته')}
 function loginDlg(i){var x=LG[i]||{role:'owner',user:''};ask(i<0?'يوزر جديد':'باسورد جديد لـ '+x.user+' (من غير القديم)',(i<0?[['role','الصلاحية','select','owner',[['owner','المالك (كل حاجة)'],['price','مالك: مشاهدة وتعديل أسعار'],['view','مالك: مشاهدة بس'],['boss','مدير الصالة'],['acc','المحاسب']]],['user','اليوزر','text','']]:[]).concat([['pass','الباسورد الجديد','text','']]),function(v){var d={role:i<0?v.role:x.role,user:i<0?v.user:x.user,pass:v.pass};act('loginSave',d,'يوزر '+d.user)})}
 function loginDel(i){var x=LG[i];ask('حذف يوزر '+x.user+'؟',[],function(){act('loginDel',{role:x.role,user:x.user},'حذف يوزر '+x.user)})}
@@ -665,7 +674,7 @@ function show(){keepView();
  if(tab==='over')h+='<div style="display:flex;gap:10px;margin-bottom:12px"><button class="p" style="flex:1;font-size:18px;padding:18px 8px" onclick="go(\'pay\')">💵 مرتبات الموظفين</button><button class="p" style="flex:1;font-size:18px;padding:18px 8px" onclick="go(\'ret\')">↩️ المرتجعات</button></div>';
  if(tab==='cost')h+=costHtml(L);
  if(tab==='over')h+='<button class="p" style="width:100%;font-size:18px;padding:18px;margin-bottom:12px" onclick="go(\'shr\')">🧾 شيفت كل كاشير وتقفيله</button>'+quickHtml()+overview(L)+earlyHtml(L)+shrOver(L)+lateHtml(L.bar);
- if(tab==='msg')h+=msgView(L);
+ if(tab==='msg')h+=msgView(L);if(tab==='pass')h+=passHtml(L);
  if(tab==='shr')h+=shrHtml(L);
  if(tab==='ret')h+=retHtml();
  if(tab==='checks')h+=billsHtml(L);
@@ -837,6 +846,6 @@ function openShift(id){open=id;run(function(t){if(!t)return;var s=JSON.parse(t),
  $('v').innerHTML='<button onclick="go(\'shifts\')">رجوع</button>'+card(row('الكاشير',s.cashier)+row('فتح',when(s.start))+row('قفل',when(s.end))+Object.keys(s.by).map(function(w){return row(w+' ('+(s.n&&s.n[w]||0)+')',m(s.by[w]))}).join('')+row('المصاريف',m(s.exp))+row('المفروض',m(s.expected))+row('الفعلي',m(s.actual))+row(f<0?'عجز':f>0?'زيادة':'مطابق',m(Math.abs(f))))+
  '<h3>المصاريف</h3>'+card(s.list.map(function(e){return row(e[0],m(e[1]))}).join('')||'مفيش')+'<h3>المرتجعات</h3>'+card(s.returns.map(function(r){return row('#'+r.order+' '+r.reason,m(r.amount))}).join('')||'مفيش')+'<h3>الفواتير</h3>'+orders(s.orders);window.scrollTo(0,0)}).getShift(key,id)}
 setInterval(function(){load(false)},10000);
-try{key=localStorage.getItem('oro_key')||sessionStorage.getItem('oro_key_s')||'';var vw=key&&JSON.parse(sessionStorage.getItem('oro_view')||'null');if(vw){tab=vw.tab;stab=vw.stab;payWho=vw.who;payMon=vw.mon;camSide=vw.cam;open=vw.open;backY=vw.y||0}}catch(e){}if(key)load(true);
+try{sessionStorage.removeItem('oro_as');key=localStorage.getItem('oro_key')||sessionStorage.getItem('oro_key_s')||'';var vw=key&&JSON.parse(sessionStorage.getItem('oro_view')||'null');if(vw){tab=vw.tab;stab=vw.stab;payWho=vw.who;payMon=vw.mon;camSide=vw.cam;open=vw.open;backY=vw.y||0}}catch(e){}if(key)load(true);
 </script></body>
-<!--oro v201--></html>
+<!--oro v202--></html>
