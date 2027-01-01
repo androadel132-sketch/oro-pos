@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v177</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v179</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -2500,8 +2500,13 @@ let authed=false;
 const locked=()=>!!(D.shift&&!authed&&(D.users.length||D.pin));
 async function hash(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const passOk=async(u,p)=>!!u&&(await hash(u.salt+p))===u.hash;
-function lockScreen(){$('#cart').style.display='none';$('#body').innerHTML=`<div style="max-width:320px;margin:60px auto;text-align:center"><h2>${esc(D.shift.cashier)}</h2><p>اكتب الباسورد (أو باسورد المدير)</p><input id="lp" type="password" onkeydown="if(event.key==='Enter')unlock()"><br><br><button class="p" onclick="unlock()">دخول</button></div>`}
-async function unlock(){const p=$('#lp').value;if((D.pin&&p===D.pin)||await passOk(D.users.find(u=>u.name===D.shift.cashier),p)){authed=true;render()}else alert('الباسورد غلط')}
+function lockScreen(){$('#cart').style.display='none';$('#body').innerHTML=`<div style="max-width:320px;margin:60px auto;text-align:center"><h2>دخول الكاشير</h2><p>اختار اسمك</p><select id="lu" style="width:100%">${D.users.map(u=>`<option${u.name===D.shift.cashier?' selected':''}>${esc(u.name)}</option>`).join('')}</select><p>اكتب الباسورد (أو باسورد المدير)</p><input id="lp" type="password" onkeydown="if(event.key==='Enter')unlock()"><br><br><button class="p" onclick="unlock()">دخول</button></div>`}
+async function unlock(){const p=$('#lp').value,name=$('#lu')?.value||D.shift.cashier;if(D.pin&&p===D.pin){authed=true;return render()}
+ if(!await passOk(D.users.find(u=>u.name===name),p))return alert('الباسورد غلط');
+ if(name!==D.shift.cashier){const id=D.shift.id,used=D.orders.some(o=>o.shift===id&&isMoney(o))||[D.expenses,D.moves,D.returns].some(l=>(l||[]).some(x=>x.shift===id));
+  if(used)return alert('الشيفت المفتوح باسم '+D.shift.cashier+' وعليه حركة. لازم يتقفل الأول.');
+  log('الشيفت اتنقل من '+D.shift.cashier+' لـ '+name);D.shift.cashier=name;save()}
+ authed=true;render()}
 function openShift(){if(!D.users.length){alert('ضيف كاشير الأول من لوحة التحكم');return go('settings')}
  modal(`<h3>دخول الكاشير</h3><label>اسم الكاشير</label><select id="a">${D.users.map(u=>`<option>${esc(u.name)}</option>`).join('')}</select><label>الباسورد</label><input id="b" type="password" onkeydown="if(event.key==='Enter')doOpen()"><label>العهدة: الفكة الموجودة في الدرج (سيبها فاضية لو الدرج فاضي)</label><input id="fl" type="number" min="0" inputmode="decimal"><div class="row" style="margin-top:14px"><button class="p" onclick="doOpen()">فتح الشيفت</button>${x}</div>`)}
 async function doOpen(){const u=D.users.find(u=>u.name===$('#a').value);if(!await passOk(u,$('#b').value))return alert('الباسورد غلط');D.shift={id:Date.now(),cashier:u.name,start:Date.now(),float:Math.max(0,+$('#fl')?.value||0)};authed=true;save();close();render()}
@@ -3448,7 +3453,10 @@ async function autoBackup(num){if(!helper)return;try{const r=await api('/backup?
 setInterval(()=>autoBackup(D.bkPending||0),600000);setTimeout(()=>{autoBackup(0);if(D.bkPending)autoBackup(D.bkPending)},20000);
 function endShift(actual){const r={...D.shift,...stats(),actual,end:Date.now()};D.shifts.push(r);D.shift=null;order=null;save();autoBackup(r.num);close();view='pos';render();return r}
 // الكاشير اللي عليه الدور: اللي بعده في قايمة الكاشيرية
-function nextCashier(){const n=D.users.map(u=>u.name);return n.length?n[(n.indexOf(D.shift?.cashier)+1)%n.length]:''}
+function nextCashier(){const n=D.users.map(u=>u.name),find=x=>n.find(v=>norm(v)===norm(x)),mona=find('منى'),remon=find('ريمون');
+ // ريمون: 8 بالليل لـ 2، وبعدين 2 لـ 8 الصبح، وبعدها منى
+ if(mona&&remon){const cur=D.shift?.cashier,h=new Date().getHours();return cur===mona?remon:h>=5&&h<17?mona:remon}
+ return n.length?n[(n.indexOf(D.shift?.cashier)+1)%n.length]:''}
 function handOver(name,float){if(!D.users.some(u=>u.name===name))return;D.shift={id:Date.now(),cashier:name,start:Date.now(),float:Math.max(0,+float||0)};authed=false;order=null;view='pos';log('الشيفت اتسلم تلقائي لـ '+name);save();render()}
 function doClose(){if($('#a').value==='')return alert('اكتب المبلغ الفعلي');const name=$('#nx')?.value||nextCashier(),fl=$('#nf')?.value,r=endShift(+$('#a').value);handOver(name,fl);if(!D.noPrint)reprintClose(r.id);
  modal(`${closeHtml(r)}<div class="row" style="margin-top:14px"><button class="p" onclick="reprintClose(${r.id})">طباعة</button><button onclick="backup()">حفظ نسخة احتياطية</button><button onclick="close_()">إغلاق</button></div>`)}
