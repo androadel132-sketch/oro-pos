@@ -85,7 +85,7 @@ var MENU=[['','',[['over','▦ نظرة عامة'],['cost','🍽️ المنيو
 ['buy','🚚 الموردون والمشتريات',[['sup','الموردون'],['bills','فواتير المشتريات'],['buys','مشتريات الخامات']]],
 ['day','⚡ التشغيل اليومي',[['voice','🎙️ نداء صوتي'],['now','مراقبة الكاشير لايف'],['delays','تأخيرات الطلبات'],['checks','🧾 طباعة شيك'],['cam','📷 متابعة الشيكات'],['menu','إدارة المنيو'],['tables','إدارة الطاولات'],['msg','رسالة للكابتن']]],
 ['fin','💰 المالية',[['pay','💵 مرتبات الموظفين'],['audit','🧮 مراجعة الحسابات'],['sales','حركة المبيعات'],['shifts','الشيفتات المقفولة'],['exp','المصاريف']]],
-['rep','📊 التقارير',[['reports','مركز التقارير'],['items','مبيعات الأصناف'],['bonus','🏆 مبيعات الموظفين']]],
+['rep','📊 التقارير',[['reports','مركز التقارير'],['items','مبيعات الأصناف'],['prof','💹 ربح الأصناف'],['bonus','🏆 مبيعات الموظفين']]],
 ['adm','👥 الإدارة والتنظيم',[['ctl','🎛️ لوحة التحكم'],['users','الكاشيرين'],['staff','الموظفين'],['zk','👆 البصمة'],['perms','🔑 الصلاحيات'],['cust','📇 العملاء والرسائل'],['breaks','☕ البريكات والغرامات']]],
 ['set','⚙️ الإعدادات',[['settings','الإعدادات']]]];
 var PAL=['#7b1f35','#e3a23a','#d3364b','#3b8f6a','#7b5ce0','#2f86d6','#8a93a8'];
@@ -140,7 +140,7 @@ function filters(L,who){if(!dFrom){dFrom=ago(L.today,6);dTo=L.today}
  return '<div class="c filters"><label>من<input type="date" value="'+dFrom+'" onchange="dFrom=this.value;this.blur();show()"></label><label>إلى<input type="date" value="'+dTo+'" onchange="dTo=this.value;this.blur();show()"></label>'+(who?'<label>الكاشير<select onchange="cashier=this.value;this.blur();show()"><option value="">كل الكاشيرين</option>'+cashiers(L).map(function(n){return '<option'+(n===cashier?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select></label>':'')+'</div>'}
 var lateOpen=false;
 function period(n){var L=D.live;dTo=L.today;dFrom=n==='m'?L.today.slice(0,8)+'01':ago(L.today,n);show()}
-function quickHtml(){return '<div class="quick">'+[['ctl','🎛️','لوحة التحكم'],['tables','🪑','الترابيزات'],['staff','👥','الموظفين'],['perms','🔑','الصلاحيات'],['exp','💸','المصاريف'],['audit','🧮','الحسابات'],['menu','🍽️','المنيو'],['cust','📇','العملاء'],['items','🧾','مبيعات الأصناف'],['reset','🗄️','تصفير المبيعات']].map(function(q){return '<button onclick="go(\''+q[0]+'\')"><i>'+q[1]+'</i>'+q[2]+'</button>'}).join('')+'</div>'}
+function quickHtml(){return '<div class="quick">'+[['prof','💹','ربح الأصناف'],['ctl','🎛️','لوحة التحكم'],['tables','🪑','الترابيزات'],['staff','👥','الموظفين'],['perms','🔑','الصلاحيات'],['exp','💸','المصاريف'],['audit','🧮','الحسابات'],['menu','🍽️','المنيو'],['cust','📇','العملاء'],['items','🧾','مبيعات الأصناف'],['reset','🗄️','تصفير المبيعات']].map(function(q){return '<button onclick="go(\''+q[0]+'\')"><i>'+q[1]+'</i>'+q[2]+'</button>'}).join('')+'</div>'}
 function chipsHtml(L){return '<div class="chips">'+[[0,'النهارده'],[6,'آخر 7 أيام'],['m','الشهر ده']].map(function(c){var from=c[0]==='m'?L.today.slice(0,8)+'01':ago(L.today,c[0]);return '<button class="'+(dTo===L.today&&dFrom===from?'on':'')+'" onclick="period('+(c[0]==='m'?"'m'":c[0])+')">'+c[1]+'</button>'}).join('')+'</div>'}
 function profitHtml(net,cost,opx,profit){return '<div class="profit'+(profit<0?' bad':'')+'"><small>'+(profit<0?'خسارتك في الفترة':'مكسبك في الفترة')+'</small><div class="v">'+m(Math.abs(profit))+'</div><div class="p"><div><small>المبيعات</small><b>'+m(net)+'</b></div><div><small>− تكلفة الخامات</small><b>'+m(cost)+'</b></div><div><small>− المصاريف</small><b>'+m(opx)+'</b></div></div></div>'}
 function lateHtml(b){if(!b)return '';var n=b.late.filter(function(x){return x.open}).length;return '<details class="c late" '+(lateOpen?'open ':'')+'ontoggle="lateOpen=this.open"><summary>⏱ تأخيرات النهارده'+(n?' <span class="tag bad">'+n+' لسه ما خلصش</span>':'')+'</summary>'+barCard(b)+'</details>'}
@@ -188,6 +188,7 @@ var SECTIONS={
  buys:function(L){var f=filters(L),x=L.moves.filter(function(a){return inR(a)&&a.q>0&&String(a.text).indexOf('شراء')===0});return f+table(['الخامة','الكمية','الوقت','البيان'],x.map(function(a){return [esc(a.name),'+'+esc(a.q),esc(when(a.at)),esc(a.text)]}))},
  exp:function(L){var f=filters(L),x=L.exps.filter(inR),t=0;x.forEach(function(e){t+=e.v});return f+'<div class="kpis">'+kpi('إجمالي المصروفات',m(t))+kpi('عدد العمليات',x.length)+'</div>'+table(['البيان','المبلغ','اليوم','الحساب'],x.map(function(e){return [esc(e.text),esc(m(e.v)),esc(e.day),esc(e.acc||'-')]}))},
  items:function(L){return itemsView(L)},
+ prof:function(L){return profView(L)},
  rets:function(L){var f=filters(L),x=L.rets.filter(inR),t=0;x.forEach(function(r){t+=r.amount});return f+'<div class="kpis">'+kpi('مرتجعات',m(t))+kpi('عمليات',x.length)+'</div>'+table(['الفاتورة','الأصناف','المبلغ','الكاشير','السبب','اليوم'],x.map(function(r){return ['#'+esc(r.order),esc(r.items),'<span class="neg">'+esc(m(-r.amount))+'</span>',esc(r.cashier),esc(r.reason),esc(r.day)]}))},
  delays:function(L){var b=L.bar;if(!b)return card('حدّث برنامج الكاشير');return table(['الموظف','القسم','مرات التأخير','أطول تأخير'],b.rows.filter(function(r){return r.late}).map(function(r){return [esc(r.n),esc(r.st),r.late,r.worst+' د']}))+table(['المكان','القسم','الطلب','المسؤول','الدقايق','الوقت','الحالة'],b.late.map(function(x){return ['<bdi>'+esc(x.where)+'</bdi>',esc(x.st),esc(x.what),esc(x.who),x.mins,esc(when(x.at)),x.open?'<span class="tag bad">لسه ما خلصش</span>':'<span class="tag">خلص</span>']}))},
  users:function(L){var u=L.users;return addBtn('كاشير جديد','userDlg(-1)')+table(['الكاشير',''],u.map(function(n,i){return [esc(n),btn('تغيير الباسورد','userDlg('+i+')')+btn('حذف','userDel('+i+')')]}))}};
@@ -231,8 +232,8 @@ function attDlg(){var d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).
 function staffDel(i){var n=E(D.live).staff[i].name;ask('حذف '+n+'؟',[],function(){act('staffDel',{name:n},'حذف '+n)})}
 var stab='users';
 var ROLES={owner:'المالك',price:'مالك: مشاهدة وتعديل أسعار',view:'مالك: مشاهدة بس',boss:'مدير الصالة',acc:'المحاسب'};
-function loginsCard(l){window.LG=l;return cardT('يوزرات الموبايل',(l.length?l.map(function(x,i){return '<div style="margin-bottom:12px"><b>'+ROLES[x.role]+' • <bdi>'+esc(x.user)+'</bdi></b><div class="tools" style="margin-top:6px"><button class="p sm" onclick="loginDlg('+i+')">غيّر الباسورد</button><button class="sm" onclick="loginDel('+i+')">حذف</button></div></div>'}).join(''):'<div>لسه شغالين بالأكواد القديمة</div>')+'<button class="p" onclick="loginDlg(-1)">+ يوزر جديد</button>','أول ما تعمل يوزر لصلاحية، الكود القديم بتاعها بيتلغي. لتغيير اليوزر نيم: اعمل واحد جديد واحذف القديم')}
-function loginDlg(i){var x=LG[i]||{role:'owner',user:''};ask(i<0?'يوزر جديد':'تغيير باسورد '+x.user,(i<0?[['role','الصلاحية','select','owner',[['owner','المالك (كل حاجة)'],['price','مالك: مشاهدة وتعديل أسعار'],['view','مالك: مشاهدة بس'],['boss','مدير الصالة'],['acc','المحاسب']]],['user','اليوزر','text','']]:[]).concat([['pass','الباسورد الجديد','text','']]),function(v){var d={role:i<0?v.role:x.role,user:i<0?v.user:x.user,pass:v.pass};act('loginSave',d,'يوزر '+d.user)})}
+function loginsCard(l){window.LG=l;return cardT('يوزرات الموبايل',(l.length?l.map(function(x,i){return '<div style="margin-bottom:12px"><b>'+ROLES[x.role]+' • <bdi>'+esc(x.user)+'</bdi></b><div class="tools" style="margin-top:6px"><button class="p sm" onclick="loginDlg('+i+')">غيّر الباسورد</button><button class="sm" onclick="loginDel('+i+')">حذف</button></div></div>'}).join(''):'<div>لسه شغالين بالأكواد القديمة</div>')+'<button class="p" onclick="loginDlg(-1)">+ يوزر جديد</button>','حد نسي الباسورد؟ دوس غيّر الباسورد واكتب الجديد، من غير القديم. ولو كتبت يوزر موجود في «يوزر جديد» بيتغير باسورده وصلاحيته')}
+function loginDlg(i){var x=LG[i]||{role:'owner',user:''};ask(i<0?'يوزر جديد':'باسورد جديد لـ '+x.user+' (من غير القديم)',(i<0?[['role','الصلاحية','select','owner',[['owner','المالك (كل حاجة)'],['price','مالك: مشاهدة وتعديل أسعار'],['view','مالك: مشاهدة بس'],['boss','مدير الصالة'],['acc','المحاسب']]],['user','اليوزر','text','']]:[]).concat([['pass','الباسورد الجديد','text','']]),function(v){var d={role:i<0?v.role:x.role,user:i<0?v.user:x.user,pass:v.pass};act('loginSave',d,'يوزر '+d.user)})}
 function loginDel(i){var x=LG[i];ask('حذف يوزر '+x.user+'؟',[],function(){act('loginDel',{role:x.role,user:x.user},'حذف يوزر '+x.user)})}
 function setDlg(k){var s=E(D.live).set,save=function(d){act('set',d,'تعديل الإعدادات')};
  if(k==='id')ask('بيانات الدفع على الشيك',[['insta','رقم انستا باي','tel',s.insta],['wallet','رقم المحفظة','tel',s.wallet]],save);
@@ -268,6 +269,38 @@ function itemsView(L){var e=E(L),head=dates(L)+'<div class="tools">'+btn('الن
  if(!e||e.sold===undefined)return card('حدّث برنامج الكاشير عشان القسم ده يظهر');
  if(!e.sold||e.sold.from!==dFrom||e.sold.to!==dTo){var key=dFrom+' '+dTo;if(dFrom<=dTo&&!(Date.now()-itemsAsked[key]<30000)){itemsAsked={};itemsAsked[key]=Date.now();var from=dFrom,to=dTo;setTimeout(function(){act('itemsPick',{from:from,to:to},'مبيعات الأصناف')},0)}return head+card(dFrom>dTo?'تاريخ البداية بعد النهاية':'⏳ بيتجاب من الكاشير… ثواني')}
  return head+'<input placeholder="بحث باسم الصنف..." value="'+esc(itemsQ)+'" oninput="itemsFind(this.value)"><div class="tools">'+btn('📊 Excel',"itemsFile('xlsx')",'p')+btn('📄 PDF',"itemsFile('pdf')")+'</div><div id="itemsT">'+itemsTable()+'</div><small>المبيعات المدفوعة بس. اليوم بيقفل 6 الصبح. القيمة بسعر المنيو قبل الخصم والخدمة.</small>'}
+// ===== ربح الأصناف =====
+var pfCat='',pfSub='',pfSt='',pfItem='';
+function pfSet(k,v){if(k==='cat'){pfCat=v;pfSub='';pfItem=''}else if(k==='sub'){pfSub=v;pfItem=''}else if(k==='st'){pfSt=v;pfCat=pfSub=pfItem=''}else pfItem=v;show()}
+function pfPct(a,b){return b?Math.round(a/b*1000)/10+'%':'-'}
+function pfAll(){return E(D.live).sold.prof}
+function pfRows(){return pfAll().filter(function(r){return(!pfSt||r[3]===pfSt)&&(!pfCat||r[1]===pfCat)&&(!pfSub||r[2]===pfSub)&&(!pfItem||r[0]===pfItem)})}
+// s = المبيعات اللي ليها تكلفة بس، عشان الربح مايكبرش على الفاضي
+function pfSum(rows){var t={q:0,rev:0,cost:0,s:0,noq:0,nov:0,free:0,fc:0};rows.forEach(function(r){t.q+=r[4];t.rev+=r[5];t.cost+=r[6];t.s+=r[5]-r[14];t.noq+=r[13];t.nov+=r[14];t.free+=r[11];t.fc+=r[12]});t.p=t.s-t.cost;return t}
+function pfSel(label,key,val,list){return '<label style="display:block">'+label+'<select onchange="pfSet(\''+key+'\',this.value)"><option value="">الكل</option>'+list.map(function(x){return '<option'+(x===val?' selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>'}).join('')+'</select></label>'}
+function pfLine(r){var t=pfSum([r]),unk=r[13]>0&&r[13]===r[4];return [esc(r[0])+(r[9]?' ⚠️':'')+(r[10]?' ≈':''),r[4],unk?'-':esc(m(t.p)),unk?'-':pfPct(t.p,t.s),unk?'-':pfPct(t.p,t.cost),esc(m(r[5])),unk?'-':esc(m(t.cost)),r[7]==null?'مش متسجلة':esc(m(r[7]))]}
+var PFH=['الصنف','اتباع','الربح','هامش الربح','الربح على التكلفة','المبيعات','التكلفة','تكلفة القطعة'];
+function pfGroups(rows){var g={};rows.forEach(function(r){var k=r[1]||'من غير قسم';(g[k]=g[k]||[]).push(r)});return Object.keys(g).map(function(k){return [k,pfSum(g[k])]}).filter(function(x){return x[1].q}).sort(function(a,b){return b[1].p-a[1].p})}
+function pfFile(kind){var x=E(D.live).sold,rows=pfRows().filter(function(r){return r[4]}).sort(function(a,b){return b[4]-a[4]}),t=pfSum(rows);
+ var plain=function(r){var s=pfSum([r]),unk=r[13]>0&&r[13]===r[4];return [r[0],r[4],unk?'-':m(s.p),unk?'-':pfPct(s.p,s.s),unk?'-':pfPct(s.p,s.cost),m(r[5]),unk?'-':m(s.cost),r[7]==null?'-':m(r[7])]};
+ sendFile(kind,[['ربح الأصناف',[PFH].concat(rows.map(plain),[['التوتال',t.q,m(t.p),pfPct(t.p,t.s),pfPct(t.p,t.cost),m(t.rev),m(t.cost),'']])]],'ربح الأصناف '+[pfSt,pfCat,pfSub,pfItem].filter(Boolean).join(' - ')+' من '+x.from+' إلى '+x.to)}
+function profView(L){var e=E(L),head=dates(L)+'<div class="tools">'+btn('النهارده','itemsRange(0,0)')+btn('امبارح','itemsRange(1,1)')+btn('آخر 7 أيام','itemsRange(6,0)')+btn('الشهر ده',"dFrom=D.live.today.slice(0,8)+'01';dTo=D.live.today;show()")+'</div>';
+ if(!e||e.sold===undefined)return card('حدّث برنامج الكاشير عشان القسم ده يظهر');
+ if(!e.sold||e.sold.from!==dFrom||e.sold.to!==dTo){var key=dFrom+' '+dTo;if(dFrom<=dTo&&!(Date.now()-itemsAsked[key]<30000)){itemsAsked={};itemsAsked[key]=Date.now();var from=dFrom,to=dTo;setTimeout(function(){act('itemsPick',{from:from,to:to},'ربح الأصناف')},0)}return head+card(dFrom>dTo?'تاريخ البداية بعد النهاية':'⏳ بيتجاب من الكاشير… ثواني')}
+ if(!e.sold.prof)return head+card('دوس 🔄 على الكاشير مرة عشان تقرير الربح يظهر');
+ var all=pfAll(),inSt=all.filter(function(r){return !pfSt||r[3]===pfSt}),inCat=inSt.filter(function(r){return !pfCat||r[1]===pfCat}),inSub=inCat.filter(function(r){return !pfSub||r[2]===pfSub});
+ var pick=pfSel('المكان (بار / مطبخ / شيشة)','st',pfSt,uniq(all.map(function(r){return r[3]}).filter(Boolean)))+pfSel('القسم','cat',pfCat,uniq(inSt.map(function(r){return r[1]}).filter(Boolean)));
+ var subs=uniq(inCat.map(function(r){return r[2]}).filter(Boolean));if(pfCat&&subs.length)pick+=pfSel('القسم الفرعي','sub',pfSub,subs);
+ pick+=pfSel('الصنف','item',pfItem,uniq(inSub.map(function(r){return r[0]})).sort());
+ var rows=pfRows(),sold=rows.filter(function(r){return r[4]||r[11]}).sort(function(a,b){return b[4]-a[4]}),t=pfSum(rows),out=head+pick;
+ if(pfItem&&rows.length===1){var r=rows[0],u=r[7];out+=card('<b>'+esc(r[0])+'</b><br>سعر البيع: '+esc(m(r[8]))+'<br>تكلفته عليك: '+(u==null?'مش متسجلة':esc(m(u)))+(u==null?'':'<br>ربح القطعة: '+esc(m(r[8]-u))+'<br>هامش الربح: '+pfPct(r[8]-u,r[8])+'<br>الربح على التكلفة: '+pfPct(r[8]-u,u)))}
+ out+='<div class="kpis">'+kpi('اتباع (قطعة)',t.q)+kpi('المبيعات بعد الخصم',m(t.rev))+kpi('التكلفة',m(t.cost))+kpi('الربح',m(t.p))+kpi('هامش الربح (من البيع)',pfPct(t.p,t.s))+kpi('الربح على التكلفة',pfPct(t.p,t.cost))+'</div>';
+ if(t.noq)out+=card('⚠️ فيه '+t.noq+' قطعة بقيمة '+esc(m(t.nov))+' تكلفتها مش متسجلة، فمش داخلة في الربح ولا النسب.');
+ if(t.free)out+=card('ضيافة واستاف: '+t.free+' قطعة، تكلفتها '+esc(m(t.fc))+' (مش مطروحة من الربح اللي فوق).');
+ out+='<div class="tools">'+btn('📊 Excel',"pfFile('xlsx')",'p')+btn('📄 PDF',"pfFile('pdf')")+'</div>';
+ if(!pfItem&&!pfCat){var gs=pfGroups(rows);if(gs.length)out+='<h3>كل قسم لوحده</h3>'+table(['القسم','اتباع','الربح','هامش الربح','الربح على التكلفة','المبيعات','التكلفة'],gs.map(function(g){var s=g[1];return [esc(g[0]),s.q,esc(m(s.p)),pfPct(s.p,s.s),pfPct(s.p,s.cost),esc(m(s.rev)),esc(m(s.cost))]}))}
+ out+='<h3>كل صنف</h3>'+(sold.length?table(PFH,sold.map(pfLine)):card('مفيش مبيعات في الفترة دي'));
+ return out+'<small>⚠️ = خامة في الريسبي من غير سعر (التكلفة الحقيقية أعلى). ≈ = فيه سعر خامة تقديري. التكلفة خامات بس بأسعارها الحالية، من غير مرتبات وإيجار وعمولة طلبات. اليوم بيقفل 6 الصبح.</small>'}
 var ADJ={deduct:'خصم',advance:'سلفة',bonus:'مكافأة'};
 function hm(ms){var v=Math.round(ms/6e4);return Math.floor(v/60)+':'+('0'+v%60).slice(-2)}
 function tm(t){return new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}
@@ -801,4 +834,4 @@ function openShift(id){open=id;run(function(t){if(!t)return;var s=JSON.parse(t),
 setInterval(function(){load(false)},10000);
 try{key=localStorage.getItem('oro_key')||sessionStorage.getItem('oro_key_s')||'';var vw=key&&JSON.parse(sessionStorage.getItem('oro_view')||'null');if(vw){tab=vw.tab;stab=vw.stab;payWho=vw.who;payMon=vw.mon;camSide=vw.cam;open=vw.open;backY=vw.y||0}}catch(e){}if(key)load(true);
 </script></body>
-<!--oro v198--></html>
+<!--oro v199--></html>
