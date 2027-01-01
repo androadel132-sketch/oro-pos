@@ -75,7 +75,7 @@ a.send{display:inline-block;text-decoration:none;font-weight:800;border-radius:1
 </style></head><body>
 <div id="bar" hidden><img class="logo" src="/icon.png" alt=""><div class="brand">ORO <b>CAFE</b><small>أهلاً بالمالك</small></div><button onclick="location.reload()" aria-label="تحديث">🔄</button><button class="p" onclick="logout()">خروج</button><button id="mb" onclick="drawer(true)" hidden aria-label="القايمة">☰</button></div>
 <div id="main">
-<div id="login"><h2 style="text-align:center;margin-bottom:12px">ORO <span style="color:var(--w2)">CAFE</span></h2><input id="u" autocapitalize="off" autocorrect="off" placeholder="اليوزر (لو معمول)"><input id="k" type="password" placeholder="الباسورد أو الكود السري"><label><input id="rm" type="checkbox"> افتكرني على الجهاز ده</label><button class="p" onclick="login()">دخول</button></div>
+<div id="login"><h2 style="text-align:center;margin-bottom:12px">ORO <span style="color:var(--w2)">CAFE</span></h2><input id="u" autocapitalize="off" autocorrect="off" placeholder="اليوزر (لو معمول)"><input id="k" type="password" placeholder="الباسورد أو الكود السري"><label><input id="rm" type="checkbox"> افتكرني على الجهاز ده</label><button class="p" onclick="login()">دخول</button><p style="text-align:center;margin:14px 0 6px">الصفحة دي للمالك. انت موظف؟</p><button style="width:100%;min-height:54px;font-size:18px;font-weight:bold;background:#15803d;color:#fff;border:0;border-radius:14px" onclick="location.href='/captain'">☕ دخول الموظفين / الكابتن</button></div>
 <div id="msg"></div><div id="v"></div></div><div id="shade" onclick="drawer(false)" hidden></div><nav id="tabs" hidden></nav>
 <script>
 var to='',text='',QUICK=['روح على الترابيزات حالًا','اتحرك، فيه زبون مستني','تعالى لي دلوقتي','راجع الأوردر بتاعك','سيب الموبايل وركز في الشغل','روح الدور اللي فوق','انزل تحت'];
@@ -895,4 +895,4 @@ function openShift(id){open=id;run(function(t){if(!t)return;var s=JSON.parse(t),
 setInterval(function(){load(false)},10000);
 try{sessionStorage.removeItem('oro_as');key=localStorage.getItem('oro_key')||sessionStorage.getItem('oro_key_s')||'';var vw=key&&JSON.parse(sessionStorage.getItem('oro_view')||'null');if(vw){tab=vw.tab;stab=vw.stab;payWho=vw.who;payMon=vw.mon;camSide=vw.cam;open=vw.open;backY=vw.y||0}}catch(e){}if(key)load(true);
 </script></body>
-<!--oro v207--></html>
+<!--oro v208--></html>
