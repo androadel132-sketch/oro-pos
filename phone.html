@@ -328,7 +328,7 @@ function minus(v){return v?'<span class="neg">'+m(v)+'</span>':'-'}
 function plus(v){return v?m(v):'-'}
 function payDo(op,d,label){d.name=d.name||payWho;d.month=payMonth();act(op,d,label)}
 function paySetDlg(){var r=payRowOf(payWho);ask('مرتب '+r.name,[['salary','المرتب في الشهر','number',r.salary||''],['hours','ساعات الشغل في اليوم','number',r.hours],['start','ميعاد الحضور (للتأخير)','time',r.start],['disc','خصمه على الشيكات %','number',r.disc]],function(d){payDo('paySet',d,'مرتب '+payWho)})}
-function otDlg(){var r=payRowOf(payWho),t=D.live.today;ask('أوفر تايم — '+r.name,[['day','اليوم','date',t],['hours','مسموح له بكام ساعة زيادة','number',''],['rate','سعر الساعة الإضافية','number',r.salary?Math.round(r.salary/30/r.hours*100)/100:'']],function(d){payDo('otSet',d,'أوفر تايم '+payWho)})}
+function otDlg(){var r=payRowOf(payWho),t=D.live.today,mo=payMonth();if(t.slice(0,7)!==mo){var p=mo.split('-');t=mo+'-'+('0'+new Date(+p[0],+p[1],0).getDate()).slice(-2)}ask('أوفر تايم — '+r.name,[['day','اليوم','date',t],['hours','كام ساعة زيادة','number',''],['amount','المبلغ: اكتبه عشان يتضاف على طول (سيبه فاضي لو على حسب البصمة)','number',''],['rate','سعر الساعة الإضافية','number',r.salary?Math.round(r.salary/30/r.hours*100)/100:'']],function(d){payDo('otSet',d,'أوفر تايم '+payWho)})}
 function adjDlg(){ask('خصم / سلفة / مكافأة — '+payWho,[['type','النوع','select','deduct',[['deduct','خصم'],['advance','سلفة (فلوس أخدها)'],['bonus','مكافأة']]],['v','المبلغ','number',''],['text','السبب','']],function(d){payDo('payAdj',d,ADJ[d.type]+' '+payWho)})}
 function pdfBlob(pages){var parts=[],len=0,off=[];
  function put(x){var b=typeof x==='string'?new TextEncoder().encode(x):x;parts.push(b);len+=b.length}
@@ -894,4 +894,4 @@ function openShift(id){open=id;run(function(t){if(!t)return;var s=JSON.parse(t),
 setInterval(function(){load(false)},10000);
 try{sessionStorage.removeItem('oro_as');key=localStorage.getItem('oro_key')||sessionStorage.getItem('oro_key_s')||'';var vw=key&&JSON.parse(sessionStorage.getItem('oro_view')||'null');if(vw){tab=vw.tab;stab=vw.stab;payWho=vw.who;payMon=vw.mon;camSide=vw.cam;open=vw.open;backY=vw.y||0}}catch(e){}if(key)load(true);
 </script></body>
-<!--oro v205--></html>
+<!--oro v206--></html>
