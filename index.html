@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v206</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v207</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -3667,16 +3667,21 @@ function payAct(c,done){const d=c.data||{},n=String(d.name||''),num=(v,msg,max=1
  // شيت المرتبات: سلف الشهر تبقى من الشيت بس، والجزاءات والمشتريات تتخصم، وشيكات السيستم زي ما هي. وينفع التراجع
  if(c.op==='payImport'||c.op==='payImportUndo'){if(!/^\d{4}-\d{2}$/.test(d.month))throw'اختار الشهر';
   const undo=()=>{const u=D.payImport?.[month];if(!u)return false;const paid=n=>(D.payroll||[]).some(p=>p.name===n&&p.month===month);if(u.names.some(paid))throw'فيه موظف من الشيت اتقبض، إلغي القبض الأول';
-   D.payAdj=[...(D.payAdj||[]).filter(a=>!u.ids.includes(a.id)),...u.removed];Object.entries(u.exp).forEach(([k,v])=>{D.expAdv={...D.expAdv};if(v===null)delete D.expAdv[k];else D.expAdv[k]=v});Object.entries(u.sal).forEach(([n,v])=>{D.pay={...D.pay};if(v)D.pay[n]=v;else delete D.pay[n]});delete D.payImport[month];return true};
+   D.payAdj=[...(D.payAdj||[]).filter(a=>!u.ids.includes(a.id)),...u.removed];Object.entries(u.exp).forEach(([k,v])=>{D.expAdv={...D.expAdv};if(v===null)delete D.expAdv[k];else D.expAdv[k]=v});Object.entries(u.sal).forEach(([n,v])=>{D.pay={...D.pay};if(v)D.pay[n]=v;else delete D.pay[n]});D.ot=[...(D.ot||[]).filter(o=>!u.ids.includes(o.id)),...(u.ot||[])];delete D.payImport[month];return true};
   if(c.op==='payImportUndo'){if(!undo())throw'مفيش شيت متنزل للشهر ده';return done('تراجع عن شيت مرتبات '+month,'رجع زي ما كان')}
-  const rows=(Array.isArray(d.rows)?d.rows:[]).map(r=>({name:String(r.name||'').trim(),add:!!r.add,salary:num(r.salary||0,'مرتب غلط في الشيت'),adv:num(r.adv||0,'سلفة غلط في الشيت'),ded:num(r.ded||0,'جزاء غلط في الشيت'),buy:num(r.buy||0,'مشتريات غلط في الشيت')}));
+  const rows=(Array.isArray(d.rows)?d.rows:[]).map(r=>({name:String(r.name||'').trim(),add:!!r.add,salary:num(r.salary||0,'مرتب غلط في الشيت'),adv:num(r.adv||0,'سلفة غلط في الشيت'),ded:num(r.ded||0,'جزاء غلط في الشيت'),buy:num(r.buy||0,'مشتريات غلط في الشيت'),ot:num(r.ot||0,'أوفر تايم غلط في الشيت'),otH:num(r.otH||0,'ساعات الأوفر تايم غلط',200)}));
   if(!rows.length)throw'مفيش موظفين مختارين';if(rows.some(r=>r.add?/[,،:<>"']/.test(r.name)||!r.name:!D.staffList.includes(r.name)))throw'فيه اسم مش موجود في الموظفين';if(new Set(rows.map(r=>r.name)).size!==rows.length)throw'نفس الموظف مختار مرتين';
   if(rows.some(r=>(D.payroll||[]).some(p=>p.name===r.name&&p.month===month)))throw'فيه موظف متسجل إنه قبض الشهر ده';
-  undo();rows.forEach(r=>{if(r.add&&!D.staffList.includes(r.name))D.staffList.push(r.name)});const u={at:Date.now(),names:rows.map(r=>r.name),ids:[],removed:[],exp:{},sal:{}},checks=staffChecks();
+  undo();rows.forEach(r=>{if(r.add&&!D.staffList.includes(r.name))D.staffList.push(r.name)});const u={at:Date.now(),names:rows.map(r=>r.name),ids:[],removed:[],ot:[],exp:{},sal:{}},checks=staffChecks();
+  // تصفير بند المرتبات للشهر (سلف وخصومات ومكافآت وأوفر تايم اتكتبوا على السيستم). الحضور والشيكات واللايحة زي ما هم
+  if(d.clean){const paid=n=>(D.payroll||[]).some(p=>p.name===n&&p.month===month),mine=a=>a.month===month&&!paid(a.name),ot=o=>o.day.slice(0,7)===month&&!paid(o.name);
+   u.removed.push(...(D.payAdj||[]).filter(mine));D.payAdj=(D.payAdj||[]).filter(a=>!mine(a));u.ot=(D.ot||[]).filter(ot);D.ot=(D.ot||[]).filter(o=>!ot(o));
+   D.staffList.filter(n=>!paid(n)).forEach(n=>monthExps(n,month,staffExps()[n]).filter(e=>e.adv).forEach(e=>{u.exp[e.at]=D.expAdv?.[e.at]??null;D.expAdv={...D.expAdv,[e.at]:false}}))}
   rows.forEach(r=>{const n=r.name;if(d.useSalary&&r.salary){const was=D.pay?.[n];u.sal[n]=was||null;D.pay={...D.pay,[n]:{...(was||{hours:shiftHours(n),disc:staffDisc(n)}),salary:r.salary}}}
    monthExps(n,month,staffExps()[n]).filter(e=>e.adv).forEach(e=>{u.exp[e.at]=D.expAdv?.[e.at]??null;D.expAdv={...D.expAdv,[e.at]:false}});
    const old=(D.payAdj||[]).filter(a=>a.name===n&&a.month===month&&a.type==='advance');u.removed.push(...old);D.payAdj=(D.payAdj||[]).filter(a=>!old.includes(a));
-   [['advance',r.adv,'سلف'],['deduct',r.ded,'جزاءات'],['deduct',r.buy,'مشتريات']].forEach(([type,v,t])=>{if(!v)return;const id=uid();u.ids.push(id);D.payAdj.push({id,name:n,month,at:Date.now(),type,v,text:t+' (من شيت المرتبات)',imp:1})})});
+   [['advance',r.adv,'سلف'],['deduct',r.ded,'جزاءات'],['deduct',r.buy,'مشتريات']].forEach(([type,v,t])=>{if(!v)return;const id=uid();u.ids.push(id);D.payAdj.push({id,name:n,month,at:Date.now(),type,v,text:t+' (من شيت المرتبات)',imp:1})});
+   if(r.ot){const id=uid(),p=month.split('-'),day=month+'-'+String(new Date(+p[0],+p[1],0).getDate()).padStart(2,'0');u.ids.push(id);D.ot=[...(D.ot||[]),{id,name:n,day,hours:r.otH||0,rate:r.otH?r2(r.ot/r.otH):r.ot,amount:r.ot,at:Date.now(),imp:1}]}});
   D.payImport={...D.payImport,[month]:u};return done('نزّل شيت مرتبات '+month+' لـ '+rows.length+' موظف','اتنزل الشيت لـ '+rows.length+' موظف')}
  if(!D.staffList.includes(n))throw'الموظف مش موجود';
  if(c.op==='paySet'){const salary=num(d.salary,'المرتب مش صح'),hours=num(d.hours,'عدد الساعات مش صح',24);if(!hours)throw'عدد الساعات مش صح';const disc=d.disc===undefined||d.disc===''?staffDisc(n):num(d.disc,'الخصم من 0 لـ 100',100);const was=D.pay?.[n]||{},start=d.start===undefined?was.start||'':String(d.start).trim();if(start&&!/^([01]?\d|2[0-3]):[0-5]\d$/.test(start))throw'ميعاد الحضور مش صح';const since=start===(was.start||'')?was.since:Date.now();D.pay={...D.pay,[n]:{salary,hours,disc,...(start?{start,since}:{})}};return done('مرتب '+n+' '+salary+' ج ('+hours+' ساعات)','اتحفظ مرتب '+n)}
@@ -4177,7 +4182,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='206'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='207'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
