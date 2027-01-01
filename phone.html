@@ -99,8 +99,11 @@ function run(fn){return google.script.run.withSuccessHandler(fn).withFailureHand
 function login(){var u=$('u').value.trim();key=u?u+'\n'+$('k').value:$('k').value;if($('rm').checked){try{localStorage.setItem('oro_key',key)}catch(e){}}try{sessionStorage.setItem('oro_key_s',key)}catch(e){}load(true)}
 function load(first){if(!key)return;run(function(t){
  if(t===null){key='';try{localStorage.removeItem('oro_key');sessionStorage.clear()}catch(e){}$('msg').textContent='اليوزر أو الباسورد غلط';$('login').hidden=false;$('bar').hidden=true;document.body.classList.remove('in');$('v').innerHTML='';drawer(false);return}
- $('login').hidden=true;$('mb').hidden=false;$('bar').hidden=false;document.body.classList.add('in');$('msg').textContent='';D=JSON.parse(t);var hid=(D.live||{}).hidden||[];D.shifts=(D.shifts||[]).filter(function(s){return hid.indexOf(s.id)<0});setColor(D.live&&D.live.erp&&D.live.erp.ctl&&D.live.erp.ctl.color);lateAlarm(D.live&&D.live.bar);
+ $('login').hidden=true;$('mb').hidden=false;$('bar').hidden=false;document.body.classList.add('in');$('msg').textContent='';D=JSON.parse(t);var hid=(D.live||{}).hidden||[];D.shifts=(D.shifts||[]).filter(function(s){return hid.indexOf(s.id)<0});setColor(D.live&&D.live.erp&&D.live.erp.ctl&&D.live.erp.ctl.color);lateAlarm(D.live&&D.live.bar);selfUpdate(D.live&&D.live.ver);
  var busy=/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName);if(first||(!busy&&tab!=='menu'&&tab!=='tables'&&tab!=='cust'&&tab!=='bonus'&&tab!=='cam'&&!(tab==='shifts'&&open)))show();else status_();if(backY&&D.live){window.scrollTo(0,backY);backY=0}}).getData(key)}
+// لما الكاشير يتحدث، الصفحة دي تعمل ريفرش لنفسها (محاولة كل ٥ دقايق بالكتير)
+function selfUpdate(v){var h=document.documentElement.innerHTML.match(new RegExp('<!'+'--oro v(\\d+)-->'));if(!h||!v||+v<=+h[1]||document.getElementById('dlg')||/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName))return;
+ try{if(Date.now()-(+sessionStorage.getItem('oro_rl')||0)<300000)return;sessionStorage.setItem('oro_rl',Date.now())}catch(e){return}location.reload()}
 function setColor(c){['--w','--w2'].forEach(function(v){if(c)document.documentElement.style.setProperty(v,c);else document.documentElement.style.removeProperty(v)})}
 function drawer(o){$('tabs').hidden=$('shade').hidden=!o}
 function logout(){key='';try{localStorage.removeItem('oro_key');sessionStorage.clear()}catch(e){}location.reload()}
@@ -798,4 +801,4 @@ function openShift(id){open=id;run(function(t){if(!t)return;var s=JSON.parse(t),
 setInterval(function(){load(false)},10000);
 try{key=localStorage.getItem('oro_key')||sessionStorage.getItem('oro_key_s')||'';var vw=key&&JSON.parse(sessionStorage.getItem('oro_view')||'null');if(vw){tab=vw.tab;stab=vw.stab;payWho=vw.who;payMon=vw.mon;camSide=vw.cam;open=vw.open;backY=vw.y||0}}catch(e){}if(key)load(true);
 </script></body>
-<!--oro v197--></html>
+<!--oro v198--></html>

@@ -39,7 +39,10 @@ function api(b){b.captain=asAcc()?'المحاسب':BOSS;b.code=key;try{b.user=lo
 function waiting(t){document.body.className='';$('v').innerHTML='<h2>ORO المدير</h2><div class="c">'+t+'</div><button class="p" style="width:100%;margin-bottom:8px" onclick="open_()">حاول تاني</button><button style="width:100%" onclick="out()">خروج</button>'}
 function open_(){say('');waiting('بيفتح...');load()}
 function fix(d){['report','shifts','opened','trees','msgs','orders','open','halls','staff','by','ways','online'].forEach(function(k){if(!d[k])d[k]=[]});['collected','uncollected','returns'].forEach(function(k){d[k]=d[k]||0});return d}
-function load(then){var k=key;return api({fn:'menu'}).then(function(d){if(d&&d.color!==undefined){['--w','--w2'].forEach(function(v){if(d.color)document.documentElement.style.setProperty(v,d.color);else document.documentElement.style.removeProperty(v)})}
+// لما الكاشير يتحدث، الصفحة دي تعمل ريفرش لنفسها (محاولة كل ٥ دقايق بالكتير)
+function selfUpdate(v){var h=document.documentElement.innerHTML.match(new RegExp('<!'+'--oro v(\\d+)-->'));if(!h||!v||+v<=+h[1]||document.getElementById('dlg')||/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName))return;
+ try{if(Date.now()-(+sessionStorage.getItem('oro_rl')||0)<300000)return;sessionStorage.setItem('oro_rl',Date.now())}catch(e){return}location.reload()}
+function load(then){var k=key;return api({fn:'menu'}).then(function(d){if(d)selfUpdate(d.ver);if(d&&d.color!==undefined){['--w','--w2'].forEach(function(v){if(d.color)document.documentElement.style.setProperty(v,d.color);else document.documentElement.style.removeProperty(v)})}
   if(k!==key)return;if(!d){key='';D=null;put('');login();say('الباسورد غلط',1);return}if(!d.ok){if(!D)waiting('الكاشير لسه ماجهزش. افتح برنامج الكاشير، وهيفتح لوحده.');return}put(key);D=fix(d);if(window.OroNative&&watched!==key+asAcc()){watched=key+asAcc();OroNative.watch(location.origin,asAcc()?'المحاسب':BOSS,key)}stale();lateAlarm(D.bar);try{if(then)then();else show()}catch(x){say('خطأ في العرض: '+x,1)}},function(e){if(e===429)return;say('مش واصل للكاشير. اتأكد إنك على واي فاي المحل',1);if(!D)waiting('مش واصل للكاشير. هيحاول تاني لوحده.')})}
 function stale(){var w=$('stale'),t='';if(D.err)t='⚠️ الكاشير فيه خطأ: '+D.err;else if(D.age>20)t='⚠️ برنامج الكاشير مش بيبعت دلوقتي. افتحه، ولو فيه رسالة على الشاشة دوس موافق. اللي هتبعته مش هيتنفذ غير لما يرجع.';w.textContent=t;w.hidden=!t}
 function login(){document.body.className='';$('v').innerHTML='<div class="tabs"><button class="'+(asAcc()?'':'on')+'" onclick="setRole(\'\')">مدير الصالة</button><button class="'+(asAcc()?'on':'')+'" onclick="setRole(\'acc\')">المحاسب</button></div><h2>'+(asAcc()?'المحاسب':'مدير الصالة: '+BOSS)+'</h2><input id="u" autocapitalize="off" autocorrect="off" placeholder="اليوزر (لو معمول)"><input id="k" type="password" placeholder="الباسورد"><button class="p" style="width:100%" onclick="key=$(\'k\').value;try{localStorage.setItem(\'oro_user_\'+role(),$(\'u\').value.trim())}catch(e){};open_()">دخول</button>'}
@@ -263,4 +266,4 @@ function show(){if(!D)return;document.body.className=asAcc()?'acc':'';if(!asAcc(
 key=get();if(key)open_();else login();
 setInterval(function(){if(key&&!document.hidden&&!busy)load(!D?undefined:function(){var a=document.activeElement;if(sel===null&&!(a&&a.id==='mt'))show()})},5000);
 </script></body>
-<!--oro v197--></html>
+<!--oro v198--></html>
