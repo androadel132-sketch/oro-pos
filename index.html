@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v195</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v197</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -3197,8 +3197,10 @@ const clock=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-
 const openAtt=n=>(D.att||[]).find(a=>a.name===n&&!a.out&&Date.now()-a.in<20*36e5);
 const hrs=ms=>{const v=Math.round(ms/6e4);return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')};
 function capAtt(c){D.att=D.att||[];const n=String(c.captain),at=Number(c.at)||c.recv,off=Math.abs(at-c.recv)>3*6e4?c.recv:0,a=openAtt(n);
- if(c.dir==='in'){if(a)throw'إنت مسجل حضور بالفعل';D.att.push({id:uid(),name:n,in:at,inPos:off})}
- else{if(!a)throw'مفيش حضور مسجل ليك';if(at<a.in)throw'ساعة التليفون غلط، اظبطها';endAtt(a,at);a.outPos=off}
+ if(c.dir==='in'){if(a)throw'إنت مسجل حضور بالفعل';D.att.push({id:uid(),name:n,in:at,inPos:off});zkApply()}
+ else if(a){if(at<a.in)throw'ساعة التليفون غلط، اظبطها';endAtt(a,at);a.outPos=off}
+ else if(D.att.some(x=>x.name===n&&x.byZk&&Math.abs(at-x.out)<36e5))return'الانصراف متسجل من البصمة';
+ else{const s=D.zk&&zkSpans(n).filter(s=>!s.out&&at>s.in&&at-s.in<16*36e5).pop();if(!s)throw'مفيش حضور مسجل ليك';D.att.push({id:uid(),name:n,in:s.in,out:at,inPos:0,outPos:off})}
  save();log((c.dir==='in'?'حضور ':'انصراف ')+n+' '+clock(at));toast((c.dir==='in'?'حضور: ':'انصراف: ')+n+' - '+clock(at));return'اتسجل '+(c.dir==='in'?'الحضور':'الانصراف')+' الساعة '+clock(at)}
 let attRange=0,attWho='';
 function endAtt(a,at){a.out=at;const br=openBreak(a.name);if(br){br.end=Math.max(br.start,Math.min(at,Date.now()));br.off=1}}
@@ -3376,13 +3378,25 @@ function saveCaps(){D.waiters=[...document.querySelectorAll('#dlg .nt.on')].map(
 const ZK_SINCE=+new Date(2026,0,1),RULES_FROM='2026-11'; // البصمة من أول 2026، واللايحة من نوفمبر
 function zkTimes(n){const id=D.zk?.map?.[n];return id&&D.zk.log?.[id]||[]}
 // الجهاز مش بيفرّق دخول من خروج بثقة: أول بصمة حضور واللي بعدها انصراف (لحد 16 ساعة)، والمكررة خلال 3 دقايق بتتلغي
-function zkSpans(n){const out=[];let last=0,open=null;for(const t of zkTimes(n)){if(t-last<18e4)continue;last=t;if(open&&t-open.in<=16*36e5){open.out=t;open=null}else{open={in:t,out:0};out.push(open)}}return out}
+function zkSpans(n){const out=[],app=(D.att||[]).filter(a=>a.name===n);let last=0,open=null;
+ for(const t of zkTimes(n)){if(t-last<18e4)continue;last=t;
+  // انصرف من الأبلكيشن ومبصمش خروج: البصمة الجاية حضور جديد
+  if(open){const q=app.find(a=>a.out&&Math.abs(a.in-open.in)<36e5&&a.out>open.in+36e5&&a.out<t-36e5);if(q){open.out=q.out;open=null}}
+  if(open){if(t-open.in<36e5)continue;// بصمة تانية في أول ساعة = تكرار، الأولى بس هي اللي تتحسب
+   if(t-open.in<=16*36e5){open.out=t;open=null;continue}}
+  // حضر من الأبلكيشن وبصم على الجهاز وهو ماشي: دي انصراف
+  const a=app.find(a=>t-a.in>=36e5&&t-a.in<=16*36e5&&!out.some(s=>Math.abs(s.in-a.in)<36e5||s.in>=a.in&&s.in<t));if(a){out.push({in:a.in,out:t});open=null;continue}
+  open={in:t,out:0};out.push(open)}
+ return out}
+// سجل الأبلكيشن يمشي مع البصمة: أول ميعاد حضور هو اللي يتحسب، وبصمة الخروج تقفل الحضور المفتوح
+function zkApply(){if(!D.zk)return;for(const n of Object.keys(D.zk.map||{})){const z=zkSpans(n);for(const a of D.att||[]){if(a.name!==n||Date.now()-a.in>2*864e5)continue;const s=z.find(s=>Math.abs(s.in-a.in)<36e5);if(!s)continue;
+ if(s.in<a.in){a.in=s.in;a.inPos=0}if(!a.out&&s.out>a.in){endAtt(a,s.out);a.byZk=1;log('انصراف بالبصمة '+n+' '+clock(s.out))}}}}
 // الموظف بيبصم على الجهاز وفي الأبلكيشن: اليوم بيتحسب مرة واحدة. البصمة هي الأساس، والأبلكيشن بيكمل الناقص
-function payAtt(n){const z=zkSpans(n),app=(D.att||[]).filter(a=>a.name===n);for(const s of z){if(s.out)continue;const same=app.filter(a=>bday(a.in)===bday(s.in)),early=same.find(a=>a.in<s.in-36e5),late=Math.max(0,...same.map(a=>a.out||0));if(early){s.out=late>s.in?late:s.in;s.in=early.in}else if(late>s.in+18e4&&late-s.in<=16*36e5)s.out=late}
+function payAtt(n){const z=zkSpans(n),app=(D.att||[]).filter(a=>a.name===n);for(const s of z){app.forEach(a=>{if(a.in<s.in&&s.in-a.in<36e5)s.in=a.in});if(s.out)continue;const same=app.filter(a=>bday(a.in)===bday(s.in)),early=same.find(a=>a.in<s.in-36e5),late=Math.max(0,...same.map(a=>a.out||0));if(early){s.out=late>s.in?late:s.in;s.in=early.in}else if(late>s.in+18e4&&late-s.in<=16*36e5)s.out=late}
  const days=new Set(z.map(a=>bday(a.in)));return[...z.map(a=>({...a,zk:1})),...app.filter(a=>!days.has(bday(a.in)))]}
 const allPunches=()=>Object.values(D.zk?.map||{}).flatMap(id=>D.zk.log?.[id]||[]);
 async function zkAsk(ip,key){return(await api('/zk/read',{method:'POST',body:JSON.stringify({ip,key,since:ZK_SINCE})})).json()}
-function zkMerge(r){const log=D.zk.log||{};for(const p of r.punches){const a=log[p.u]=log[p.u]||[];if(!a.includes(p.t))a.push(p.t)}Object.values(log).forEach(a=>a.sort((x,y)=>x-y));D.zk.log=log;D.zk.users=r.users.map(u=>({id:u.id,name:u.name}))}
+function zkMerge(r){const log=D.zk.log||{};for(const p of r.punches){const a=log[p.u]=log[p.u]||[];if(!a.includes(p.t))a.push(p.t)}Object.values(log).forEach(a=>a.sort((x,y)=>x-y));D.zk.log=log;D.zk.users=r.users.map(u=>({id:u.id,name:u.name}));zkApply()}
 let zkBusy=false;
 async function zkSync(say_){if(!helper||!D.zk||zkBusy)return;zkBusy=true;try{const r=await zkAsk(D.zk.ip,D.zk.key);if(!D.zk)return;if(r.error)throw r.error;const n=allPunches().length;zkMerge(r);D.zk.at=Date.now();D.zk.err='';save();if(say_)alert('تمام. بصمات جديدة: '+(allPunches().length-n));if(!document.querySelector('dialog[open]')&&view==='staff'&&staffTab==='att')render()}
  catch(e){if(D.zk){D.zk.err=e==='COMMKEY'?'الجهاز عليه Comm Key، فك الربط واربط تاني واكتبه':String(e.message||e);save();if(say_)alert(D.zk.err)}}finally{zkBusy=false}}
@@ -3678,7 +3692,7 @@ function erpAct(c){const d=c.data||{},str=v=>String(v??'').trim(),num=(v,msg)=>{
  if(/^zk[A-Z]/.test(c.op))return zkAct(c,done);
  switch(c.op){
  case'pay':return bossAct({act:'pay',id:+d.id,to:d.to},'المالك: ');
- case'loginSave':{const role=['owner','boss','acc'].includes(d.role)?d.role:null,user=need(d.user,'اكتب اليوزر'),pass=need(d.pass,'اكتب الباسورد');if(!role)throw'اختار الصلاحية';if(user.length>30||/\n/.test(user+pass))throw'اليوزر مش مظبوط';if(pass.length<4||pass.length>40)throw'الباسورد من 4 حروف أو أرقام على الأقل';D.logins=D.logins||[];const x=D.logins.find(l=>l.role===role&&l.user.toLowerCase()===user.toLowerCase());if(x)x.pass=pass;else D.logins.push({role,user,pass});return done((x?'تغيير باسورد ':'يوزر جديد ')+user,x?'اتغير الباسورد':'اتعمل اليوزر')}
+ case'loginSave':{const role=['owner','boss','acc','view','price'].includes(d.role)?d.role:null,user=need(d.user,'اكتب اليوزر'),pass=need(d.pass,'اكتب الباسورد');if(!role)throw'اختار الصلاحية';if(user.length>30||/\n/.test(user+pass))throw'اليوزر مش مظبوط';if(pass.length<4||pass.length>40)throw'الباسورد من 4 حروف أو أرقام على الأقل';D.logins=D.logins||[];const x=D.logins.find(l=>l.role===role&&l.user.toLowerCase()===user.toLowerCase());if(x)x.pass=pass;else D.logins.push({role,user,pass});return done((x?'تغيير باسورد ':'يوزر جديد ')+user,x?'اتغير الباسورد':'اتعمل اليوزر')}
  case'userSave':{const name=need(d.name,'اكتب اسم الكاشير'),pass=String(d.pass||'');if(name.length>30||/[<>"']/.test(name))throw'الاسم مش مظبوط';if(pass.length<4||pass.length>40)throw'الباسورد من 4 على الأقل';const salt=String(Math.random());return hash(salt+pass).then(h=>{const u={name,salt,hash:h},i=D.users.findIndex(a=>a.name===name);i<0?D.users.push(u):D.users[i]=u;save();return done('حفظ كاشير '+name,i<0?'اتضاف الكاشير':'اتغير الباسورد')})}
  case'userDel':{if(!D.users.some(u=>u.name===d.name))throw'الكاشير مش موجود';if(D.shift?.cashier===d.name)throw'قفّل الشيفت بتاعه الأول';D.users=D.users.filter(u=>u.name!==d.name);return done('حذف كاشير '+d.name,'اتحذف')}
  case'madeRun':{const a=mat(+d.id),n=pos(d.qty,'اكتب الكمية');if(!a.made)throw'ده مش صنف مصنّع';const f=n/a.made.yield,short=a.made.parts.filter(p=>{const x=matById(p.m);return x&&!x.nc&&x.qty<p.q*f}).map(p=>matById(p.m).name);if(short.length)throw'الرصيد مش كفاية: '+short.join('، ');let cost=0;a.made.parts.forEach(p=>{const x=matById(p.m);if(!x)return;cost+=p.q*f*(x.cost||0);move_(x,-p.q*f,'داخل في '+a.name,'make')});avgIn(a,n,cost);move_(a,n,'تصنيع','make');return done('تصنيع '+a.name+': '+n,'اتصنّع')}
@@ -3746,7 +3760,7 @@ function applyCmd(c){const num=v=>{if(v===''||v==null||!(+v>=0))throw'السعر
  if(c.type==='capBreak')return capBreak(c);
  if(c.type==='capShop')return capShop(c);
  if(c.type==='price'){const i=D.items.find(i=>i.id===c.id);if(!i)throw'الصنف مش موجود';const name=String(c.name||'').trim()||i.name,p=num(c.price),t=c.tprice===''?p:num(c.tprice);
-  log('من الموبايل: '+i.name+' '+i.price+' ← '+name+' '+p);i.name=name;i.price=p;i.tprice=t;return'اتعدل '+name}
+  log('من الموبايل'+(c.by?' ('+c.by+')':'')+': '+i.name+' '+i.price+' ← '+name+' '+p+(t!==i.tprice?' • طلبات '+i.tprice+' ← '+t:''));i.name=name;i.price=p;i.tprice=t;return'اتعدل '+name}
  if(c.type==='addItem'){const name=String(c.name||'').trim(),cat=String(c.cat||'').trim(),p=num(c.price);if(!name||!cat)throw'اكتب الاسم والقسم';if(D.items.some(i=>norm(i.name)===norm(name)))throw'الاسم موجود قبل كده';
   D.items.push({id:Math.max(0,...D.items.map(i=>i.id))+1,name,cat,sub:cat==='مأكولات'&&SANDWICH.test(name)?'ساندويتشات':String(c.sub||'').trim()||cat,code:'',price:p,tprice:p,img:'',printer:'',recipe:[]});log('من الموبايل: صنف جديد '+name+' '+p);return'اتضاف '+name}
  if(c.type==='editItem'||c.type==='delItem'){const i=D.items.find(i=>i.id===c.id);if(!i)throw'الصنف مش موجود';
@@ -4107,7 +4121,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='195'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='197'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
