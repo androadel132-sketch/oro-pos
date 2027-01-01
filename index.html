@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v202</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v203</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -2748,7 +2748,7 @@ function traceLoss(a,b){const n=o=>o.lines.reduce((m,l)=>(m[lname(l)]=(m[lname(l
 function noTable(){if(order.type==='صالة'&&!order.table){alert('اختر رقم الترابيزة');return true}return false}
 function hold(){if(!order.lines.length&&!order.ps)return alert('السلة فاضية');if(noTable())return;persist('open');order=null;render()}
 function check(){if(order.ps)return alert('وقف العداد الأول');if(!order.lines.length)return alert('السلة فاضية');if(noTable())return;order.svc=order.svc??D.svc;order.printed=Date.now();persist('open');cart();receipt(order,'شيك - غير مدفوع')}
-async function cancel(){if(!await pinOk())return;const why=await askText('سبب الإلغاء');if(!why)return;log(`إلغاء فاتورة ${order.id} (${total(order)} ج): ${why}`);persist('cancelled');order=null;render()}
+async function cancel(){if(!await pinOk())return;const why=await askText('سبب الإلغاء');if(!why)return;log(`إلغاء فاتورة ${order.id} (${total(order)} ج): ${why}`);if(order.id){const all=order.lines.map(l=>[l,l.qty]);retSlip(order,all,why,'إلغاء شيك');stationReturn(order,all,why,true)}persist('cancelled');order=null;render()}
 async function pay(){if(order.ps&&!await psStop())return;if(!order.lines.length)return alert('السلة فاضية');if(noTable())return;
  dealSync(order);if(order.type==='ضيافة')return finish(order.type);
  if(order.type==='استاف'){const c=staffCalc(order);if(c.due>0&&!await askYes('هيتحسب على '+order.who+': '+m(c.due)+'\nنسجل؟'))return;order.free=c.free;order.due=c.due;order.sdisc=c.pct;return finish('استاف',c.due?'استاف - عليه '+m(c.due):'استاف - مسموح')}
@@ -3057,12 +3057,23 @@ function doReturn(id){const o=D.orders.find(o=>o.id===id),why=$('#rr').value.tri
  if(!picked.length)return alert('حدد العدد المرتجع');if(!why)return alert('اكتب سبب المرتجع');
  const r=makeReturn(o,picked,why,restock,$('#rw')?.value);close();render();printReturn(r)}
 function makeReturn(o,picked,why,restock,way){const id=o.id;
+ stationReturn(o,picked,why,true);
  const S=sub(o),ps=o.lines.reduce((a,l)=>a+(l.ps?l.price*l.qty:0),0),rest=S-ps,restNet=Math.max(0,base(o)-ps),fr=rest?(restNet+service(o))/rest:0,fp=ps?(base(o)-restNet)/ps:0,
  left=r2(total(o)-(o.fee||0)-retSum(D.returns.filter(r=>r.order===o.id))),whole=o.lines.every(l=>l.qty-(l.returned||0)-picked.reduce((a,p)=>a+(p[0]===l?p[1]:0),0)<=0);
  const amount=Math.max(0,whole?left:Math.min(left,r2(picked.reduce((t,[l,q])=>t+l.price*q*(l.ps?fp:fr),0))));let cost=0;
  picked.forEach(([l,q])=>{l.returned=(l.returned||0)+q;if(restock&&o.stocked)(l.used||[l.item,...(l.extras||[]).map(e=>e.item)].flatMap(k=>D.items.find(i=>i.id===k)?.recipe||[])).forEach(r=>{const mt=D.materials.find(a=>a.id===r.m);if(mt){mt.qty=r3(mt.qty+r.q*q);cost+=r.q*q*(r.c??mt.cost??0)}})});
  const r={id:D.returns.length+1,order:id,shift:D.shift.id,cashier:D.shift.cashier,at:Date.now(),pay:way||(o.pays?(o.pays.find(p=>p[0].startsWith('كاش'))||o.pays[0])[0]:o.pay),reason:why,amount,cost,lines:picked.map(([l,q])=>({name:lname(l),qty:q,value:l.price*q}))};
  D.returns.push(r);custReturn(o,r,picked);log('مرتجع فاتورة '+id+' ('+amount+' ج): '+why);save();return r}
+// المرتجع أو الإلغاء بيروح لقسمه (بار / مطبخ / شيشة): ورقة بعلامة ❌ على طابعة القسم، وإشعار لفريقه على الأبلكيشن
+function stationReturn(o,picked,why,hasSlip){const paid=o.status==='paid',where=o.table||o.who||o.type,prn={},app={};
+ picked.forEach(([l,q])=>{if(l.ps)return;const p=D.items.find(i=>i.id===l.item)?.printer||(l.by?D.printer:''),np=paid?q:Math.min(q,l.sent||0),na=paid?q:Math.min(q,l.bar||0),st=stationOf(l.item);
+  if(p&&np>0&&!(hasSlip&&p===D.printer))(prn[p]=prn[p]||[]).push([np,lname(l)]);if(st&&na>0)(app[st]=app[st]||[]).push(na+' × '+lname(l))});
+ let id=Math.max(Date.now(),...(D.msgs||[]).map(x=>(+x.id||0)+1));
+ Object.entries(app).forEach(([st,a])=>team(st).forEach(to=>{D.msgs=(D.msgs||[]).slice(-99);D.msgs.push({id:id++,to,at:Date.now(),from:'الكاشير',text:'❌ مرتجع '+where+': '+a.join('، ')+(why?' - '+why:'')})}));
+ if(Object.keys(app).length){save();setTimeout(()=>{if(phoneBusy)phoneAgain=true;else phoneSync()},0)}
+ if(D.noPrint||!helper)return;
+ (async()=>{for(const[p,a]of Object.entries(prn))await send(p,escpos([['x'],['c','مرتجع',44],['c',o.type+' '+where,34],['c','طلب رقم : '+(o.num||o.id||'')],['c',new Date().toLocaleString('en-GB').replace(',','')],['hr'],...a.map(([q,n])=>['big',q+' × '+n]),['hr'],['c','السبب: '+(why||'-')]]))})()}
+function retSlip(o,picked,why,title){if(D.noPrint)return;printSlip([['x'],['c',title||'مرتجع',44],['c','ORO CAFE',40],['c',(o.table||o.who||o.type)+(o.num?' - طلب رقم : '+o.num:'')],['c',new Date().toLocaleString('en-GB').replace(',','')],['hr'],...picked.map(([l,q])=>['big',q+' × '+lname(l)]),['hr'],['c','السبب: '+why]])}
 function printReturn(r){const rows=[['x'],['c','ORO CAFE',40],['c','مرتجع #'+r.id+' - فاتورة #'+r.order,32],['c',new Date(r.at).toLocaleString('en-GB').replace(',','')],['c',r.cashier],['hr'],...r.lines.map(l=>['big',l.qty+' × '+l.name]),['hr'],['c','السبب: '+r.reason],['pair','المبلغ المردود ('+r.pay+')',r.amount+' جنيه',32],['hr']];
  return printSlip(rows)}
 // مرتجع من الترابيزة قبل الدفع: الصنف بيتشال ويطلع إيصال عليه X
@@ -3071,6 +3082,7 @@ async function voidDlg(){if(!await pinOk())return;
 function doVoid(){const why=$('#vr').value.trim(),picked=[];
  for(const el of document.querySelectorAll('#dlg .vq')){const l=order.lines[+el.dataset.n],q=+el.value;if(!Number.isInteger(q)||q<0||q>l.qty)return alert('عدد غلط في '+l.name);if(q)picked.push([l,q])}
  if(!picked.length)return alert('حدد العدد المرتجع');if(!why)return alert('اكتب سبب المرتجع');
+ stationReturn(order,picked,why,true);
  picked.forEach(([l,q])=>{l.qty-=q;if(l.sent>l.qty)l.sent=l.qty;if(l.conf>l.qty)l.conf=l.qty});order.lines=order.lines.filter(l=>l.qty>0);order.disc=Math.min(order.disc||0,sub(order));
  const value=picked.reduce((t,[l,q])=>t+l.price*q,0),o=order;log('مرتجع من '+(o.table||o.type)+' (فاتورة '+(o.id||'جديدة')+'): '+picked.map(([l,q])=>q+' × '+lname(l)).join('، ')+' - '+why);
  const rows=[['x'],['c','مرتجع',44],['c','ORO CAFE',40],['c',(o.table||o.type)+(o.num?' - طلب رقم : '+o.num:'')],['c',new Date().toLocaleString('en-GB').replace(',','')],['c',D.shift.cashier],['hr'],...picked.map(([l,q])=>['big',q+' × '+lname(l)]),['hr'],['c','السبب: '+why],['pair','قيمة المرتجع',value+' جنيه',32],['hr']];
@@ -3088,6 +3100,7 @@ function returnPick(id){if(!D.shift)return alert('افتح شيفت الأول')
 async function freeReturn(id){const o=D.orders.find(o=>o.id===id);if(!await pinOk())return;
  modal(`<h3>مرتجع ${o.type} #${o.id} — ${esc(o.who||o.table||'')}</h3>${o.lines.map((l,n)=>`<div class="row"><span style="flex:1">${esc(lname(l))} (${l.qty})</span><input class="fq" data-n="${n}" type="number" min="0" max="${l.qty}" value="0" style="width:90px"></div>`).join('')}<label>سبب المرتجع</label><input id="fr"><label><input id="fs" type="checkbox" style="width:auto"> الخامات ترجع المخزن (لو الصنف ماتعملش)</label><div class="row" style="margin-top:14px"><button class="p" onclick="doFreeReturn(${id})">تنفيذ المرتجع</button>${x}</div>`)}
 function freeApply(o,picked,why,restock,who){const id=o.id;
+ retSlip(o,picked,why);stationReturn(o,picked,why,true);
  const staff=o.type==='استاف',calc=()=>{const f=o.free;o.free=null;const k=staffCalc(o,bday(o.paidAt));o.free=f;return k},was=staff&&calc(),due=o.due||0;
  picked.forEach(([l,q])=>{if(restock&&o.stocked)(l.used||[l.item,...(l.extras||[]).map(e=>e.item)].flatMap(k=>D.items.find(i=>i.id===k)?.recipe||[])).forEach(r=>{const mt=D.materials.find(a=>a.id===r.m);if(mt){mt.qty=r3(mt.qty+r.q*q);o.cost=r2((o.cost||0)-r.q*q*(r.c??mt.cost??0))}});l.qty-=q});
  o.lines=o.lines.filter(l=>l.qty>0);o.disc=Math.min(o.disc||0,sub(o));
@@ -3102,7 +3115,7 @@ function ownerFind(q){q=String(q||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨�
  return'CHK:'+JSON.stringify(D.orders.filter(o=>['open','paid'].includes(o.status)&&o.lines.length&&(o.id===n||o.num===n)).sort((a,b)=>(b.id===n)-(a.id===n)||b.id-a.id).slice(0,15).map(o=>({id:o.id,num:o.num||o.id,x:xMark(o),at:o.paidAt||o.at,where:o.table||o.who||o.type,type:o.type,open:o.status==='open',total:o.type==='استاف'?o.due||0:total(o),lines:o.lines.map((l,i)=>({i,name:lname(l),qty:l.qty-(o.status==='paid'&&isMoney(o)?l.returned||0:0),ps:l.ps?1:0}))})))}
 function ownerReturn(d,who){if(!D.shift)throw'مفيش شيفت مفتوح على الكاشير';const o=D.orders.find(o=>o.id===d.id);if(!o||!['open','paid'].includes(o.status))throw'الفاتورة مش موجودة أو ملغية';const why=String(d.why||'').trim().slice(0,150);if(!why)throw'اكتب سبب المرتجع';
  const pick=c=>{const p=(d.lines||[]).map(([i,q,name])=>{const l=c.lines[i];if(!l||lname(l)!==name||l.ps||!Number.isInteger(q)||q<1||q>l.qty-(c.status==='paid'&&isMoney(c)?l.returned||0:0))throw'الشيك اتغير أو العدد غلط، دوّر عليه تاني';return[l,q]});if(!p.length)throw'حدد الأصناف';return p},txt=p=>p.map(([l,q])=>q+' × '+lname(l)).join('، ');
- if(o.status==='open'){let t;onOrder(o,c=>{const p=pick(c);t=txt(p);p.forEach(([l,q])=>{l.qty-=q;if(l.sent>l.qty)l.sent=l.qty;if(l.conf>l.qty)l.conf=l.qty});c.lines=c.lines.filter(l=>l.qty>0);c.disc=Math.min(c.disc||0,sub(c));log(who+'مرتجع من '+(c.table||c.type)+' (فاتورة '+o.id+'): '+t+' - '+why);if(!c.lines.length){persist('cancelled');if(order===c)order=null}else persist('open')});return'اتشال من الشيك المفتوح: '+t}
+ if(o.status==='open'){let t;onOrder(o,c=>{const p=pick(c);t=txt(p);retSlip(c,p,why);stationReturn(c,p,why,true);p.forEach(([l,q])=>{l.qty-=q;if(l.sent>l.qty)l.sent=l.qty;if(l.conf>l.qty)l.conf=l.qty});c.lines=c.lines.filter(l=>l.qty>0);c.disc=Math.min(c.disc||0,sub(c));log(who+'مرتجع من '+(c.table||c.type)+' (فاتورة '+o.id+'): '+t+' - '+why);if(!c.lines.length){persist('cancelled');if(order===c)order=null}else persist('open')});return'اتشال من الشيك المفتوح: '+t}
  const p=pick(o),t=txt(p);
  if(isMoney(o)){const r=makeReturn(o,p,why,!!d.restock);if(!D.noPrint)printReturn(r);log(who+'عمل مرتجع على فاتورة '+o.id);return'اتعمل مرتجع '+r.amount+' ج من فاتورة '+o.id}
  const less=freeApply(o,p,why,!!d.restock,who);return'اتعمل مرتجع '+o.type+' فاتورة '+o.id+(less?' • اتشال من عليه '+m(less):'')}
@@ -3646,11 +3659,25 @@ function payData(){const checks=staffChecks(),set=new Set([monthOf(Date.now())])
  const all=[...set].sort().reverse().slice(0,24);const sal=D.staffList.filter(n=>D.pay?.[n]?.salary),due=(sal.length?sal:D.staffList).some(n=>dueMonth(n)===prevMonth())?prevMonth():monthOf(Date.now());
  // التفاصيل بتتبعت للشهر الحالي واللي قبله والقبض، وأي شهر المالك يختاره (آخر 3 اختارهم)
  const months=[...new Set([monthOf(Date.now()),prevMonth(),due,...(D.payPick||[])])].sort().reverse();months.forEach(m=>{if(!all.includes(m))all.push(m)});all.sort().reverse();
- return{due,months,all,leave:LEAVE,pens:Object.entries(PENS).map(([k,v])=>[k,v[0]]),rows:Object.fromEntries(months.map(m=>[m,D.staffList.map(n=>payRow(n,m,checks))]))}}
+ return{due,months,all,imported:Object.keys(D.payImport||{}),leave:LEAVE,pens:Object.entries(PENS).map(([k,v])=>[k,v[0]]),rows:Object.fromEntries(months.map(m=>[m,D.staffList.map(n=>payRow(n,m,checks))]))}}
 function payAct(c,done){const d=c.data||{},n=String(d.name||''),num=(v,msg,max=1e6)=>{const x=+String(v).replace(/[٠-٩]/g,k=>'٠١٢٣٤٥٦٧٨٩'.indexOf(k));if(v===''||v==null||!(x>=0&&x<=max))throw msg;return r2(x)},month=/^\d{4}-\d{2}$/.test(d.month)?d.month:monthOf(Date.now());
  if(c.op==='payPick'){if(!/^\d{4}-\d{2}$/.test(d.month))throw'اختار الشهر';D.payPick=[d.month,...(D.payPick||[]).filter(m=>m!==d.month)].slice(0,3);return done('عرض شهر '+d.month,'اتجاب الشهر')}
  if(c.op==='payAdjDel'){const a=(D.payAdj||[]).find(a=>a.id===d.id);if(!a)throw'مش موجود';D.payAdj=D.payAdj.filter(x=>x!==a);return done('إلغاء '+a.v+' ج من حساب '+a.name,'اتلغى')}
  if(c.op==='otDel'){const o=(D.ot||[]).find(o=>o.id===d.id);if(!o)throw'مش موجود';D.ot=D.ot.filter(x=>x!==o);return done('إلغاء أوفر تايم '+o.name+' '+o.day,'اتلغى')}
+ // شيت المرتبات: سلف الشهر تبقى من الشيت بس، والجزاءات والمشتريات تتخصم، وشيكات السيستم زي ما هي. وينفع التراجع
+ if(c.op==='payImport'||c.op==='payImportUndo'){if(!/^\d{4}-\d{2}$/.test(d.month))throw'اختار الشهر';
+  const undo=()=>{const u=D.payImport?.[month];if(!u)return false;const paid=n=>(D.payroll||[]).some(p=>p.name===n&&p.month===month);if(u.names.some(paid))throw'فيه موظف من الشيت اتقبض، إلغي القبض الأول';
+   D.payAdj=[...(D.payAdj||[]).filter(a=>!u.ids.includes(a.id)),...u.removed];Object.entries(u.exp).forEach(([k,v])=>{D.expAdv={...D.expAdv};if(v===null)delete D.expAdv[k];else D.expAdv[k]=v});Object.entries(u.sal).forEach(([n,v])=>{D.pay={...D.pay};if(v)D.pay[n]=v;else delete D.pay[n]});delete D.payImport[month];return true};
+  if(c.op==='payImportUndo'){if(!undo())throw'مفيش شيت متنزل للشهر ده';return done('تراجع عن شيت مرتبات '+month,'رجع زي ما كان')}
+  const rows=(Array.isArray(d.rows)?d.rows:[]).map(r=>({name:String(r.name||'').trim(),add:!!r.add,salary:num(r.salary||0,'مرتب غلط في الشيت'),adv:num(r.adv||0,'سلفة غلط في الشيت'),ded:num(r.ded||0,'جزاء غلط في الشيت'),buy:num(r.buy||0,'مشتريات غلط في الشيت')}));
+  if(!rows.length)throw'مفيش موظفين مختارين';if(rows.some(r=>r.add?/[,،:<>"']/.test(r.name)||!r.name:!D.staffList.includes(r.name)))throw'فيه اسم مش موجود في الموظفين';if(new Set(rows.map(r=>r.name)).size!==rows.length)throw'نفس الموظف مختار مرتين';
+  if(rows.some(r=>(D.payroll||[]).some(p=>p.name===r.name&&p.month===month)))throw'فيه موظف متسجل إنه قبض الشهر ده';
+  undo();rows.forEach(r=>{if(r.add&&!D.staffList.includes(r.name))D.staffList.push(r.name)});const u={at:Date.now(),names:rows.map(r=>r.name),ids:[],removed:[],exp:{},sal:{}},checks=staffChecks();
+  rows.forEach(r=>{const n=r.name;if(d.useSalary&&r.salary){const was=D.pay?.[n];u.sal[n]=was||null;D.pay={...D.pay,[n]:{...(was||{hours:shiftHours(n),disc:staffDisc(n)}),salary:r.salary}}}
+   monthExps(n,month,staffExps()[n]).filter(e=>e.adv).forEach(e=>{u.exp[e.at]=D.expAdv?.[e.at]??null;D.expAdv={...D.expAdv,[e.at]:false}});
+   const old=(D.payAdj||[]).filter(a=>a.name===n&&a.month===month&&a.type==='advance');u.removed.push(...old);D.payAdj=(D.payAdj||[]).filter(a=>!old.includes(a));
+   [['advance',r.adv,'سلف'],['deduct',r.ded,'جزاءات'],['deduct',r.buy,'مشتريات']].forEach(([type,v,t])=>{if(!v)return;const id=uid();u.ids.push(id);D.payAdj.push({id,name:n,month,at:Date.now(),type,v,text:t+' (من شيت المرتبات)',imp:1})})});
+  D.payImport={...D.payImport,[month]:u};return done('نزّل شيت مرتبات '+month+' لـ '+rows.length+' موظف','اتنزل الشيت لـ '+rows.length+' موظف')}
  if(!D.staffList.includes(n))throw'الموظف مش موجود';
  if(c.op==='paySet'){const salary=num(d.salary,'المرتب مش صح'),hours=num(d.hours,'عدد الساعات مش صح',24);if(!hours)throw'عدد الساعات مش صح';const disc=d.disc===undefined||d.disc===''?staffDisc(n):num(d.disc,'الخصم من 0 لـ 100',100);const was=D.pay?.[n]||{},start=d.start===undefined?was.start||'':String(d.start).trim();if(start&&!/^([01]?\d|2[0-3]):[0-5]\d$/.test(start))throw'ميعاد الحضور مش صح';const since=start===(was.start||'')?was.since:Date.now();D.pay={...D.pay,[n]:{salary,hours,disc,...(start?{start,since}:{})}};return done('مرتب '+n+' '+salary+' ج ('+hours+' ساعات)','اتحفظ مرتب '+n)}
  if(c.op==='payExp'){D.expAdv={...D.expAdv,[d.at]:!!d.on};return done((d.on?'خصم':'عدم خصم')+' مصروف من حساب '+n,d.on?'هيتخصم من المرتب':'مش هيتخصم')}
@@ -4143,7 +4170,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='202'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='203'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
@@ -4305,7 +4332,7 @@ function bossAct(d,by){if(d.act==='msg')return bossMsg(d,'المدير');if(d.ac
   else if(d.act==='disc'){if(!D.shift)throw'مفيش شيفت مفتوح';if(o.status!=='open')throw'الخصم على الشيك المفتوح بس';const v=+d.v,why=String(d.why||'').trim().slice(0,150);if(d.v===''||!(v>=0))throw'قيمة الخصم مش صح';if(!why)throw'اكتب السبب';
    onOrder(o,c=>{if(v>sub(c))throw'الخصم أكبر من الشيك';c.disc=v;delete c.gift;persist('open',true);log(who+'خصم '+v+' ج على '+(c.table||c.type)+' - '+why)});msg='اتعمل خصم '+v+' ج'}
   else if(d.act==='cancel'){if(!D.shift)throw'مفيش شيفت مفتوح';if(o.status!=='open')throw'الأوردر مش مفتوح';const why=String(d.why||'').trim().slice(0,150);if(!why)throw'اكتب السبب';
-   onOrder(o,c=>{delete c.ps;log(who+'لغى شيك '+c.id+' ('+(c.table||c.type)+') '+total(c)+' ج - '+why);if(!D.noPrint&&c.lines.length)printSlip([['x'],['c','إلغاء شيك',44],['c',c.table||c.type],['c',who+why],['hr'],...c.lines.map(l=>['big',l.qty+' × '+lname(l)]),['hr']]);persist('cancelled');if(order===c)order=null});msg='اتلغى الشيك'}
+   onOrder(o,c=>{delete c.ps;log(who+'لغى شيك '+c.id+' ('+(c.table||c.type)+') '+total(c)+' ج - '+why);if(!D.noPrint&&c.lines.length)printSlip([['x'],['c','إلغاء شيك',44],['c',c.table||c.type],['c',who+why],['hr'],...c.lines.map(l=>['big',l.qty+' × '+lname(l)]),['hr']]);stationReturn(c,c.lines.map(l=>[l,l.qty]),why,true);persist('cancelled');if(order===c)order=null});msg='اتلغى الشيك'}
  else if(d.act==='move'){if(!D.shift)throw'مفيش شيفت مفتوح';if(o.status!=='open'||o.type!=='صالة')throw'الأوردر مش على ترابيزة';if(!tables().includes(d.to))throw'الترابيزة مش موجودة';if(busy(d.to))throw'الترابيزة دي عليها طلب';
   const was=o.table;onOrder(o,c=>{c.table=d.to;persist('open')});msg='اتنقلت لـ '+d.to;log(who+'نقل '+was+' إلى '+d.to)}
  else throw'أمر غير معروف';

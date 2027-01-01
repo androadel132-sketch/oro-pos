@@ -96,10 +96,14 @@ function details(d){if(!d)return '';var sec=function(t,a,f){return '<h3>'+t+'</h
  sec('خامات قربت تخلص',d.low,function(x){return r(x[0],x[1]+' '+x[2])})+sec('سجل النهارده',d.log,function(x){return r(new Date(x[0]).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})+' • '+x[2],x[1])})}
 // إنذار الأوردر المتأخر: شاشة حمرا وصوت لحد ما تأكد إنك شفتها
 var lateSeen={},lateNow=[];try{lateSeen=JSON.parse(localStorage.getItem('oro_late')||'{}')}catch(e){}
+var lateSig='',lateT=0;
+// إشعار صغير فوق بيختفي لوحده، من غير ما يغطي الشاشة
 function lateAlarm(b){lateNow=b?b.late.filter(function(x){return x.open&&!lateSeen[x.id]}):[];var d=document.getElementById('latePop');
-  if(!lateNow.length){if(d)d.remove();return}
-  if(!d){d=document.createElement('div');d.id='latePop';d.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:24vh;z-index:30;background:#7f1d1d;color:#fff;border-radius:12px;display:flex;gap:8px;align-items:flex-start;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.4)';document.body.appendChild(d)}
-  d.innerHTML='<div style="flex:1;max-height:calc(24vh - 16px);overflow:auto">'+lateNow.map(function(x){return '<div>🚨 '+esc(x.st)+' • <bdi>'+esc(x.where)+'</bdi> • '+x.mins+' د • '+esc(x.who)+'</div>'}).join('')+'</div><button onclick="lateOk()" style="width:auto;min-height:0;margin:0;font-size:14px;padding:6px 12px;border-radius:8px;border:0;background:#fff;color:#7f1d1d">✕</button>';}
+ if(!lateNow.length){if(d)d.remove();lateSig='';return}
+ var sig=lateNow.map(function(x){return x.id}).join();if(d&&sig===lateSig)return;lateSig=sig;
+ if(!d){d=document.createElement('div');d.id='latePop';d.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);max-width:480px;margin:0 auto;z-index:30;background:#fff;color:#1f2430;border:1px solid #e5e7eb;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:8px 12px;font-size:13px;display:flex;gap:8px;align-items:flex-start';document.body.appendChild(d)}
+ d.innerHTML='<div style="flex:1;min-width:0">'+lateNow.slice(0,2).map(function(x){return '<div>⏱ متأخر: '+esc(x.st)+' • <bdi>'+esc(x.where)+'</bdi> • '+x.mins+' د</div>'}).join('')+(lateNow.length>2?'<div>و '+(lateNow.length-2)+' كمان</div>':'')+'</div><button onclick="lateOk()" style="width:auto;min-height:0;margin:0;padding:2px 10px;border:0;background:#f3f4f6;color:#1f2430;border-radius:8px">✕</button>';
+ clearTimeout(lateT);lateT=setTimeout(lateOk,8000)}
 function lateOk(){lateNow.forEach(function(x){lateSeen[x.id]=1});try{localStorage.setItem('oro_late',JSON.stringify(lateSeen))}catch(e){}var d=document.getElementById('latePop');if(d)d.remove()}
 function barCard(b){if(!b)return '';var bad=b.rows.filter(function(r){return r.late});return '<div class="c"'+(b.late.some(function(x){return x.open})?' style="border:3px solid #ef4444"':'')+'><b>⏱ تأخير النهارده (بار • مطبخ • شيشة)</b>'+(bad.map(function(r){return '<div>'+esc(r.n)+' ('+esc(r.st)+'): '+r.late+' مرة • أطول '+r.worst+' دقيقة</div>'}).join('')||(b.late.length?'':'<div>مفيش تأخير 👌</div>'))+b.late.slice(0,12).map(function(x){return '<small style="display:block;margin-top:6px">'+new Date(x.at).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})+' • '+esc(x.st)+' • <bdi>'+esc(x.where)+'</bdi> • '+esc(x.what)+' • '+esc(x.who)+' • '+x.mins+' د'+(x.open?' (لسه ما خلصش)':'')+'</small>'}).join('')+'</div>'}
 // المدير يطلب قهوته وشايه لنفسه
@@ -270,4 +274,4 @@ function show(){if(!D)return;document.body.className=asAcc()?'acc':'';if(!asAcc(
 key=get();if(AS)asBar('داخل بصلاحية المالك');if(key)open_();else login();
 setInterval(function(){if(key&&!document.hidden&&!busy)load(!D?undefined:function(){var a=document.activeElement;if(sel===null&&!(a&&a.id==='mt'))show()})},5000);
 </script></body>
-<!--oro v202--></html>
+<!--oro v203--></html>
