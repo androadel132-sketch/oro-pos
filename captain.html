@@ -115,7 +115,13 @@ setInterval(function(){var e=$('brk');if(e&&M)e.innerHTML=brkText()},1000);
 function pinShop(i,on){var n=i<0?String(shopName).trim():(on?M.shops:M.shopPins)[i];if(!n){say('اكتب اسم المحل',1);return}sendCap('shop',{name:n,pin:on?1:0})}
 function shopBox(){if(String(table).indexOf('محلات - ')!==0)return '';var h=M.menu.filter(function(i){return i[3]==='محلات'}).map(function(i){return '<button class="p" style="width:100%;min-height:56px;font-size:19px;margin-bottom:6px" onclick="add('+i[0]+')">☕ '+esc(i[1])+' • '+i[4]+' ج</button>'}).join('');return h?'<div class="c"><b>قهوة المحلات</b><div style="margin-top:8px">'+h+'</div></div>':''}
 function attBox(){var t=(M.att||{})[who];return brkBox()+'<div class="c">'+(t?'<div style="margin-bottom:8px">✅ حضرت الساعة '+hm(t)+'</div><button style="width:100%" onclick="att(\'out\')">'+(outAsk?'دوس تاني لتأكيد الانصراف':'🚪 تسجيل انصراف')+'</button>':'<button class="p" style="width:100%" onclick="att(\'in\')">🕘 تسجيل حضور</button>')+'</div>'}
-function att(dir){if(dir==='out'&&!outAsk){outAsk=true;show();setTimeout(function(){outAsk=false},5000);return}if(sending)return;outAsk=false;sending=true;ref=Date.now().toString(36)+Math.random().toString(36).slice(2,8);say('بيتسجل...');
+var earlyOk=false;
+// انصراف قبل ما يكمل ساعاته: تأكيد صريح، والمالك بيتبلغ
+function earlyAsk(){var t=(M.att||{})[who],need=(M.attNeed||{})[who];if(!t||!need)return false;var done=Date.now()-t;if(done>=need*36e5-3e5)return false;var m=Math.floor(done/6e4);dupClose();var d=document.createElement('div');d.id='dupq';d.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px';
+ d.innerHTML='<div class="c" style="width:100%;max-width:420px;background:#1c1a16"><h2>⚠️ انصراف بدري</h2><p style="font-size:18px">حضرت '+hm(t)+'، وعملت '+Math.floor(m/60)+':'+('0'+m%60).slice(-2)+' من '+need+' ساعات.<br>لو أكدت، المالك هيوصله إنك خرجت بدري.</p><button class="p" style="width:100%;min-height:56px;font-size:19px" onclick="earlyYes()">🚪 تأكيد خروج بدري</button><button style="width:100%;min-height:56px;font-size:19px;margin-top:10px" onclick="dupClose()">✖ لأ، أنا مكمل</button></div>';
+ document.body.appendChild(d);return true}
+function earlyYes(){earlyOk=true;dupClose();att('out')}
+function att(dir){if(dir==='out'&&!earlyOk&&earlyAsk())return;if(earlyOk){earlyOk=false;outAsk=true}if(dir==='out'&&!outAsk){outAsk=true;show();setTimeout(function(){outAsk=false},5000);return}if(sending)return;outAsk=false;sending=true;ref=Date.now().toString(36)+Math.random().toString(36).slice(2,8);say('بيتسجل...');
  leaving=dir==='out';api({fn:'att',ref:ref,dir:dir,time:Date.now()}).then(function(ok){if(!ok){sending=false;say('ما اتسجلش، ادخل تاني',1);return}wait(0)},function(){sending=false;say('ما وصلش. دوس تاني',1)})}
 var leaving=false,buzzAt=0,bell=null,bellSrc='',unlocked=false;
 var voiceOn=false,voiceDone={};
@@ -367,4 +373,4 @@ function wait(n){api({fn:'status',ref:wref}).then(function(r){if(r){sending=fals
 key=get('oro_cap');who=get('oro_who');if(key&&who){view='wait';$('v').innerHTML='<div class="c">بيفتح... لو طوّل اتأكد إن الكاشير مفتوح وإنك على واي فاي المحل</div><button style="width:100%" onclick="logout()">خروج</button>';load(function(){go(view==='shop'?'shop':'tables')})}else start();
 setInterval(function(){if(!document.hidden)refresh()},4000);
 </script></body>
-<!--oro v200--></html>
+<!--oro v201--></html>
