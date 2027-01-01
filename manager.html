@@ -117,10 +117,10 @@ function stamp(t){return new Date(t).toLocaleString('ar-EG',{day:'numeric',month
 function payMonth(){var P=D.payroll;if(payM===null||payM>=P.months.length)payM=Math.max(0,P.months.indexOf(P.due));return P.months[payM]}
 function payRows(){return D.payroll.rows[payMonth()]}
 // كل الجداول متعرفة مرة واحدة، للشاشة وللـ PDF
-function payList(){var T={salary:0,extra:0,bonus:0,meals:0,cut:0,net:0};var rows=payRows().map(function(x){T.salary+=x.salary;T.extra+=x.extra;T.bonus+=x.bonus;T.meals+=x.meals;T.cut+=x.fined+x.cut+x.adv+(x.absV||0);T.net+=x.net;return [x.name,x.salary?m(x.salary):'-',x.present+' يوم',hrsT(x.ms),m(x.extra+x.bonus),m(x.meals),m(x.fined+x.cut+x.adv+(x.absV||0)),m(x.net)+(x.paid?' ✔':'')]});
+function payList(){var T={salary:0,extra:0,bonus:0,meals:0,cut:0,net:0};var rows=payRows().map(function(x){T.salary+=x.salary;T.extra+=x.extra;T.bonus+=x.bonus;T.meals+=x.meals;T.cut+=x.fined+x.cut+x.adv+(x.absV||0)+(x.lateV||0);T.net+=x.net;return [x.name,x.salary?m(x.salary):'-',x.present+' يوم',hrsT(x.ms),m(x.extra+x.bonus),m(x.meals),m(x.fined+x.cut+x.adv+(x.absV||0)+(x.lateV||0)),m(x.net)+(x.paid?' ✔':'')]});
  rows.push(['التوتال',m(T.salary),'','',m(T.extra+T.bonus),m(T.meals),m(T.cut),m(T.net)]);
  return {head:['الموظف','المرتب','الحضور','الساعات','إضافي','الشيكات','خصومات','الباقي له'],rows:rows,total:T}}
-function payPerson(r){var s=[{t:'الحساب',w:[.6,.4],rows:[['المرتب',m(r.salary)],['أوفر تايم',m(r.extra)],['مكافآت',m(r.bonus)],['يتخصم: شيكات',m(r.meals)],['يتخصم: غياب'+(r.absDays?' ('+r.absDays+' يوم)':''),m(r.absV||0)],['يتخصم: غرامات',m(r.fined)],['يتخصم: خصومات',m(r.cut)],['يتخصم: سلف',m(r.adv)],['الباقي له ياخده',m(r.net)]].concat(r.paid?[['اتقبض',m(r.paid.net)+' • '+stamp(r.paid.at)]]:[])}];
+function payPerson(r){var s=[{t:'الحساب',w:[.6,.4],rows:[['المرتب',m(r.salary)],['أوفر تايم',m(r.extra)],['مكافآت',m(r.bonus)],['يتخصم: شيكات',m(r.meals)],['يتخصم: غياب'+(r.absDays?' ('+r.absDays+' يوم)':''),m(r.absV||0)],['يتخصم: تأخير',m(r.lateV||0)],['يتخصم: غرامات',m(r.fined)],['يتخصم: خصومات',m(r.cut)],['يتخصم: سلف',m(r.adv)],['الباقي له ياخده',m(r.net)]].concat(r.paid?[['اتقبض',m(r.paid.net)+' • '+stamp(r.paid.at)]]:[])}];
  var no='ما بصمش',io=function(l,i){return l.length?l.map(function(x){return x[i]?hm(x[i]):no}).join(' / '):no};
  s.push({t:'الحضور: '+r.present+' يوم • '+hrsT(r.ms)+' ساعة • '+(r.zkId?'رقم البصمة '+r.zkId:'مش مربوط بالبصمة'),w:[.2,.16,.16,.16,.16,.16],head:['اليوم','بصمة دخول','بصمة خروج','أبلكيشن دخول','أبلكيشن خروج','الساعات'],rows:(r.sheet||[]).slice().reverse().map(function(d){return [dayName(d.day),io(d.z,0),io(d.z,1),io(d.a,0),io(d.a,1),hrsT(d.ms)]})});
  if(r.abs&&r.abs.length)s.push({t:'أيام الغياب: '+r.abs.length,w:[.35,.45,.2],head:['اليوم','الحالة','الخصم'],rows:r.abs.map(function(a){return [dayName(a.day),{sched:'إجازته في الجدول',excused:'استأذن',free:'من الـ4 أيام',none:'غياب من غير إذن'}[a.st],a.days?a.days+' يوم':'-']})});
@@ -128,6 +128,7 @@ function payPerson(r){var s=[{t:'الحساب',w:[.6,.4],rows:[['المرتب',m
  if(r.exps&&r.exps.length)s.push({t:'مصروفات باسمه',w:[.2,.4,.15,.25],head:['الوقت','البيان','المبلغ','الحالة'],rows:r.exps.map(function(e){return [stamp(e.at),e.text,m(e.v),e.adv?'اتخصم (ضمن السلف)':'مش بيتخصم']})});
  if(r.ot.length)s.push({t:'الأوفر تايم',w:[.4,.2,.2,.2],head:['اليوم','مسموح','اشتغل','قيمته'],rows:r.ot.map(function(o){return [dayName(o.day),o.hours+' س',o.worked+' س',m(o.v)]})});
  if(r.adj.length)s.push({t:'خصومات وسلف ومكافآت',w:[.15,.2,.4,.25],head:['النوع','المبلغ','السبب','الوقت'],rows:r.adj.map(function(a){return [ADJ[a.type],m(a.v),a.text||'-',stamp(a.at)]})});
+ var lt=(r.late||[]).filter(function(a){return !a.ex});if(lt.length)s.push({t:'التأخير (ميعاده '+r.start+')',w:[.3,.2,.3,.2],head:['اليوم','متأخر','الجزاء','المبلغ'],rows:lt.map(function(a){return [a.day,a.mins+' د',a.what,m(a.v)]})});
  if(r.fines.length)s.push({t:'غرامات',w:[.5,.2,.3],head:['السبب','المبلغ','الوقت'],rows:r.fines.map(function(f){return [f.why,m(f.v),stamp(f.at)]})});
  return s}
 function payTable(head,rows,click){return '<div class="c" style="overflow-x:auto"><table>'+(head?'<tr>'+head.map(function(h){return '<td><b>'+h+'</b></td>'}).join('')+'</tr>':'')+(rows.map(function(r,i){return '<tr>'+r.map(function(c,k){return '<td>'+(click&&!k&&i<rows.length-1?'<button style="margin:0;padding:6px 10px" onclick="payOpen('+i+')">'+esc(c)+'</button>':esc(c))+'</td>'}).join('')+'</tr>'}).join('')||'<tr><td>مفيش</td></tr>')+'</table></div>'}
@@ -262,4 +263,4 @@ function show(){if(!D)return;document.body.className=asAcc()?'acc':'';if(!asAcc(
 key=get();if(key)open_();else login();
 setInterval(function(){if(key&&!document.hidden&&!busy)load(!D?undefined:function(){var a=document.activeElement;if(sel===null&&!(a&&a.id==='mt'))show()})},5000);
 </script></body>
-<!--oro v182--></html>
+<!--oro v189--></html>
