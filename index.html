@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v204</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v205</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -3626,7 +3626,7 @@ function absRows(n,absent){const sched=hasSched(n),ex=D.excuse?.[n]||[];let used
 const monthOf=t=>bday(t).slice(0,7),sum_=(a,f)=>r2(a.reduce((t,x)=>t+f(x),0));
 // كل شيك استاف ومعاه اتدفع منه كاش كام: الدفعات بتسدد الأقدم فالأقدم
 function staffChecks(){const by={};D.orders.forEach(o=>{if(o.type!=='استاف'||!o.who||!o.lines.length||!['paid','open'].includes(o.status))return;const open=o.status==='open',due=open?staffCalc(o).due:o.due||0;
-  (by[o.who]=by[o.who]||[]).push({id:o.id,num:o.num||o.id,at:o.paidAt||o.at,open:open?1:0,items:(xMark(o)?xMark(o)+' • ':'')+o.lines.map(l=>lname(l)+' ×'+l.qty).join('، '),value:r2(sub(o)),due:r2(due),pct:open?staffDisc(o.who):o.sdisc||0,cash:0,left:open?0:r2(due)})});
+  (by[o.who]=by[o.who]||[]).push({id:o.id,num:o.num||o.id,at:o.paidAt||o.at,open:open?1:0,items:(xMark(o)?xMark(o)+' • ':'')+o.lines.map(l=>lname(l)+' ×'+l.qty+' ('+r2(l.qty*l.price)+' ج)').join('، '),value:r2(sub(o)),due:r2(due),pct:open?staffDisc(o.who):o.sdisc||0,cash:0,left:open?0:r2(due)})});
  Object.entries(by).forEach(([n,list])=>{list.sort((a,b)=>a.at-b.at);D.staffPay.filter(p=>p.name===n).sort((a,b)=>a.at-b.at).forEach(p=>{let v=p.amount;for(const c of list){if(v<=0)break;const k=Math.min(v,c.left);if(!k)continue;c.left=r2(c.left-k);v=r2(v-k);if(p.way==='كاش')c.cash=r2(c.cash+k)}})});
  return by}
 // القبض يوم 5 عن الشهر اللي فات: كل الشيكات اللي لسه ما اتخصمتش لحد آخر الشهر (اتحصلت أو لأ). اللي من يوم 1 بيترحل للشهر اللي بعده
@@ -3707,10 +3707,13 @@ function profData(p){const C=new Map(menuCards().map(c=>[c[0],c])),R=new Map(),c
 function soldData(){const p=D.itemsPick;if(!p)return null;const s={};D.orders.forEach(o=>{if(o.status!=='paid')return;const k=day_(o.paidAt||o.at);if(k<p.from||k>p.to)return;const free=o.type==='استاف'||o.type==='ضيافة';
  o.lines.forEach(l=>{const a=s[l.name]=s[l.name]||[0,0,0,0],back=l.returned||0;if(free)a[3]+=l.qty-back;else{a[0]+=l.qty-back;a[1]+=(l.qty-back)*l.price;a[2]+=back}})});
  return{from:p.from,to:p.to,prof:profData(p),rows:Object.entries(s).map(([n,a])=>[n,a[0],r2(a[1]),a[2],a[3]]).sort((a,b)=>b[1]-a[1]||b[2]-a[2])}}
+// كل خامة تبع البار ولا المطبخ: من الريسبي، ومن المصنّعات اللي داخلة فيها
+function matStations(){const by={},add=(m,st)=>{(by[m]=by[m]||new Set()).add(st)};D.items.forEach(i=>{const st=stationOf(i.id);if(st)(i.recipe||[]).forEach(r=>add(r.m,st==='kitchen'?'kitchen':'bar'))});
+ for(let k=0;k<3;k++)D.materials.forEach(a=>{if(a.made&&by[a.id])a.made.parts.forEach(p=>by[a.id].forEach(st=>add(p.m,st)))});return Object.fromEntries(Object.entries(by).map(([m,s])=>[m,[...s]]))}
 function erpData(){const r=r3,who=o=>o.cashier||D.shifts.find(s=>s.id===o.shift)?.cashier||(D.shift?.id===o.shift?D.shift.cashier:'-'),
  sups=L('suppliers'),last={};L('counts').forEach(c=>c.lines.forEach(l=>last[l.m]={book:l.book,actual:l.actual,first:!!l.first,at:c.at}));
  return{open:!!D.shift,logins:(D.logins||[]).map(l=>({user:l.user,role:l.role})),
-  mats:D.materials.map(a=>({id:a.id,name:a.name,unit:a.unit,qty:r(a.qty),min:a.min||0,cost:r(a.cost||0),made:a.made?{yield:a.made.yield,parts:a.made.parts.map(p=>(matById(p.m)?.name||'-')+' '+p.q).join('، ')}:null,last:last[a.id]||null})),
+  mats:D.materials.map(a=>({st:matStations()[a.id]||[],id:a.id,name:a.name,unit:a.unit,qty:r(a.qty),min:a.min||0,cost:r(a.cost||0),made:a.made?{yield:a.made.yield,parts:a.made.parts.map(p=>(matById(p.m)?.name||'-')+' '+p.q).join('، ')}:null,last:last[a.id]||null})),
   sups:sups.map(s=>({id:s.id,name:s.name,phone:s.phone||'',off:!!s.off,owed:owedOf(s.id),n:liveBills().filter(b=>b.sup===s.id).length})),
   bills:L('bills').slice(-300).reverse().map(b=>({id:b.id,day:day_(b.at),sup:b.sup,supName:supName(b.sup),total:b.total,paid:billPaid(b),off:!!b.off,by:b.by||'',lines:b.lines.map(l=>[l.name,l.q,l.total])})),
   exps:[...D.expenses.map(e=>({...e,src:'drawer'})),...(D.ext||[]).map(e=>({...e,src:'ext'}))].sort((a,b)=>b.at-a.at).slice(0,600).map(e=>({day:day_(e.at),at:e.at,text:e.text,v:e.v,acc:e.acc||'',src:e.src,shift:e.shift||0})),
@@ -4174,7 +4177,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='204'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='205'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
@@ -4283,7 +4286,7 @@ const PAYWAYS=['كاش','فيزا','InstaPay','محفظة'],TALABAT=['كاش ط�
 const isMoney=o=>o.type!=='استاف'&&o.type!=='ضيافة';
 function bossOrder(o){return{id:o.id,num:o.num||0,at:o.paidAt||o.at,where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',
  total:o.type==='استاف'?o.due||0:total(o),paid:o.status==='paid',open:o.status==='open',st:o.status==='open'?'لسه':o.status==='cancelled'?'ملغي':!isMoney(o)?o.type:'اتحصل',
- pay:o.status==='paid'?payText(o):'',ways:o.status==='paid'&&isMoney(o)&&!returned(o)&&!parts(o).some(p=>p[0]===BALWAY)?(TALABAT.includes(parts(o)[0][0])?TALABAT:PAYWAYS):[],chk:o.checked||0,
+ pay:o.status==='paid'?payText(o):'',cw:o.status==='open'&&isMoney(o)&&!o.ps?(o.src||o.type==='طلبات'?TALABAT:PAYWAYS):[],ways:o.status==='paid'&&isMoney(o)&&!returned(o)&&!parts(o).some(p=>p[0]===BALWAY)?(TALABAT.includes(parts(o)[0][0])?TALABAT:PAYWAYS):[],chk:o.checked||0,
  log:(o.payLog||[]).map(p=>p.from+' ← '+p.to),x:xMark(o),move:o.status==='open'&&o.type==='صالة',
  lines:o.lines.map(l=>({u:l.uid||'',name:lname(l),qty:l.qty,back:l.returned||0,price:l.price,ps:!!l.ps}))}}
 function bossShifts(){const live=D.shift?[{...D.shift,...stats(),live:true}]:[];
@@ -4317,7 +4320,10 @@ function bossMsg(d,from){const to=String(d.to||''),text=String(d.text||'').trim(
 function capMsg(c){const m=(D.msgs||[]).find(m=>m.id===c.data?.id&&m.to===c.captain);if(!m)throw'الرسالة مش موجودة';m.got=m.got||Date.now();if(c.data.st==='seen')m.seen=m.seen||Date.now();save();return'تمام'}
 function capMsgs(){const r={};(D.msgs||[]).filter(m=>!m.seen&&Date.now()-m.at<12*36e5).forEach(m=>(r[m.to]=r[m.to]||[]).push({id:m.id,text:m.text,at:m.at,got:!!m.got,from:m.from||'المدير'}));return r}
 function bossAct(d,by){if(d.act==='msg')return bossMsg(d,'المدير');if(d.act==='salesReset'||d.act==='salesRestore'){if(by!=='المالك: ')throw'للمالك بس';const msg=d.act==='salesReset'?salesReset(d.word):salesRestore(d.aid);save();render();return msg}if(d.act==='find')return ownerFind(d.q);if(d.act==='ownerReturn'){const msg=ownerReturn(d,by||'المدير '+BOSS+': ');save();render();return msg}const o=D.orders.find(o=>o.id===d.id);if(!o)throw'الفاتورة مش موجودة';if(o.status==='paid'&&parts(o).some(p=>p[0]===BALWAY))throw'دي اتدفعت من رصيد العميل، اعملها مرتجع بدل تغيير الدفع';const who=by||'المدير '+BOSS+': ';let msg;
- if(d.act==='check'){o.checked=Date.now();if(order&&order.id===o.id)order.checked=o.checked;msg='اتسجلت المراجعة';log(who+'راجع '+(o.table||o.type))}
+ if(d.act==='collect'){if(!D.shift)throw'مفيش شيفت مفتوح على الكاشير';if(o.status!=='open')throw'الشيك مش مفتوح';if(!isMoney(o))throw'شيك الاستاف والضيافة بيتقفل من الكاشير';if(o.ps)throw'وقف العداد الأول';if(!o.lines.length)throw'الشيك فاضي';
+  if(!(o.src||o.type==='طلبات'?TALABAT:PAYWAYS).includes(d.to))throw'طريقة الدفع مش صح';
+  onOrder(o,c=>{dealSync(c);if(r2(total(c))!==r2(+d.total))throw'الحساب اتغير، حدّث وجرّب تاني';c.pay=d.to;delete c.pays;c.paidAt=Date.now();persist('paid');custPaid(c);log(who+'حصّل '+total(c)+' ج ('+d.to+') من '+(c.table||c.who||c.type)+' فاتورة '+c.id);if(!D.noPrint&&D.printer&&helper)receipt(c,payText(c));if(order===c)order=null});msg='اتحصل '+d.total+' ج من '+(o.table||o.who||o.type)}
+ else if(d.act==='check'){o.checked=Date.now();if(order&&order.id===o.id)order.checked=o.checked;msg='اتسجلت المراجعة';log(who+'راجع '+(o.table||o.type))}
  else if(d.act==='pay'){if(o.status!=='paid'||!isMoney(o))throw'الفاتورة دي ما ينفعش يتغير دفعها';if(returned(o))throw'الفاتورة فيها مرتجع، ما ينفعش يتغير دفعها';
   const old=parts(o),list=TALABAT.includes(old[0][0])?TALABAT:PAYWAYS,from=payText(o),to=d.to;if(!list.includes(to)||(!o.pays&&to===o.pay))throw'طريقة الدفع مش صح';
   const v=total(o),r=D.shifts.find(s=>s.id===o.shift);
