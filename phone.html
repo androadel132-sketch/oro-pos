@@ -364,11 +364,11 @@ function xlsxBlob(sheets){var ns='http://schemas.openxmlformats.org/',P='<?xml v
 // نفس الجداول للـ Excel والـ PDF
 function payTables(){var month=payMonth(),all=payP().rows[month],r=all.filter(function(x){return x.name===payWho})[0],no='ما بصمش';
  function io(l,i){return l.length?l.map(function(x){return x[i]?tm(x[i]):no}).join(' / '):no}
- function att(x){return (x.sheet||[]).map(function(d){return [dayName(d.day),io(d.z,0),io(d.z,1),io(d.a,0),io(d.a,1),hm(d.ms),d.st?ABS[d.st]:'']})}
- var AH=['اليوم','بصمة دخول','بصمة خروج','أبلكيشن دخول','أبلكيشن خروج','الساعات','الحالة'];
+ function att(x){return (x.sheet||[]).map(function(d){return [dayName(d.day),io(d.z,0),io(d.z,1),io(d.a,0),io(d.a,1),hm(d.ms),lateText(attLate(d,x.start)),d.st?ABS[d.st]:'']})}
+ var AH=['اليوم','بصمة دخول','بصمة خروج','أبلكيشن دخول','أبلكيشن خروج','الساعات','التأخير','الحالة'];
  if(!r){var days=[];all.forEach(function(x){att(x).forEach(function(l){days.push([x.name,x.zkId||'-'].concat(l))})});
   return [['المرتبات',[['الموظف','المرتب','أيام الحضور','الساعات','أوفر تايم','مكافآت','الشيكات','غياب','تأخير','غرامات','خصم وسلف','الصافي']].concat(all.map(function(x){return [x.name,m(x.salary),x.present,hm(x.ms),m(x.extra),m(x.bonus),m(x.meals),m(x.absV||0),m(x.lateV||0),m(x.fined),m(x.cut+x.adv),m(x.net)]}))],['الحضور',[['الموظف','رقم البصمة'].concat(AH)].concat(days)]]}
- var t=[['الحساب',[['البند','القيمة'],['الموظف',r.name],['الشهر',month],['رقم البصمة',r.zkId||'مش مربوط'],['المرتب',m(r.salary)],['أيام الحضور',r.present],['الساعات',hm(r.ms)],['أيام الغياب',r.absent.length],['أوفر تايم',m(r.extra)],['مكافآت',m(r.bonus)],['يتخصم: شيكات ومشتريات',m(r.meals+payBuys(r))],['يتخصم: غياب',m(r.absV||0)],['يتخصم: تأخير',m(r.lateV||0)],['يتخصم: غرامات',m(r.fined)],['يتخصم: خصومات',m(r.cut-payBuys(r))],['يتخصم: سلف',m(r.adv)],['الباقي له',m(r.net)]]],['الحضور',[AH].concat(att(r))]];
+ var t=[['الحساب',[['البند','القيمة'],['الموظف',r.name],['الشهر',month],['رقم البصمة',r.zkId||'مش مربوط'],['المرتب',m(r.salary)],['أيام الحضور',r.present],['الساعات',hm(r.ms)],['أيام الغياب',r.absent.length],['أوفر تايم',m(r.extra)],['مكافآت',m(r.bonus)],['يتخصم: شيكات ومشتريات',m(r.meals+payBuys(r))],['يتخصم: غياب',m(r.absV||0)],['يتخصم: تأخير',m(r.lateV||0)],['يتخصم: غرامات',m(r.fined)],['يتخصم: خصومات',m(r.cut-payBuys(r))],['يتخصم: سلف',m(r.adv)],['الباقي له',m(r.net)]]],['الحضور',[AH].concat(att(r),[['مجموع التأخير','','','','','',lateText((r.sheet||[]).reduce(function(a,d){return a+attLate(d,r.start)},0)),'']])]];
  if(r.exps&&r.exps.length)t.push(['مصروفات باسمه',[['الوقت','البيان','المبلغ','الحالة']].concat(r.exps.map(function(e){return [when(e.at),e.text,m(e.v),e.adv?'اتخصم (ضمن السلف)':'مش بيتخصم']}))]);
  if(r.checks.length)t.push(['الشيكات',[['شيك','الوقت','الأصناف','قيمته','يتخصم']].concat(r.checks.map(function(c){return ['#'+c.num,when(c.at),c.items,m(c.value),m(c.due)]}))]);
  var ded=(r.late||[]).filter(function(a){return !a.ex}).map(function(a){return ['تأخير',a.what+' ('+a.mins+' دقيقة)',m(a.v),dayName(a.day)]}).concat(r.fines.map(function(f){return ['غرامة',f.why,m(f.v),when(f.at)]}).concat(r.adj.map(function(a){return [ADJ[a.type],a.text||'-',m(a.v),when(a.at)]}),(r.abs||[]).filter(function(a){return a.days}).map(function(a){return ['غياب',ABS[a.st],a.days+' يوم',dayName(a.day)]})));
@@ -387,6 +387,9 @@ var fileBusy=false;
 // ميعاد اليوم: المتسجل للموظف، وإلا أقرب ميعاد من دول لأول بصمة
 var ATT_STARTS=[0,8,12,15,20];
 function attStart(t,own){var best=null;[-1,0,1].forEach(function(dd){(own?[own]:ATT_STARTS.map(function(h){return h+':00'})).forEach(function(x){var p=String(x).split(':'),s=new Date(t);s.setDate(s.getDate()+dd);s.setHours(+p[0],+p[1]||0,0,0);if(best===null||Math.abs(t-s)<Math.abs(t-best))best=+s})});return best}
+// تأخير اليوم بالدقايق من أول بصمة (أو دخول الأبلكيشن) عن ميعاده
+function attLate(d,own){var l=(d.z&&d.z.length?d.z:d.a)||[];if(!l.length)return 0;var t=Math.min.apply(null,l.map(function(p){return p[0]}));return Math.max(0,Math.floor((t-attStart(t,own))/60000))}
+function lateText(n){return n?(n>=60?Math.floor(n/60)+' س '+(n%60?(n%60)+' د':''):n+' د').trim():'-'}
 function payAttFile(){var month=payMonth(),all=payP().rows[month],no='-',f=function(v){return Math.round(v*100)/100};
  function io(l,i){return l&&l.length?l.map(function(x){return x[i]?tm(x[i]):no}).join(' / '):no}
  var sum=[['الموظف','رقم','شيفت','أيام','ساعات','غياب','خصمه','تأخير','دقايق','زيادة','قيمتها','راجع']],days=[['الموظف','اليوم','دخول','خروج','من','ساعات','ميعاده','تأخير','زيادة','ملاحظة']];
@@ -433,8 +436,9 @@ function penDlg(){var P=payP();ask('جزاء من اللايحة — '+payWho,[[
 function penDel(id){ask('تلغي الجزاء ده؟',[],function(){act('fineDel',{id:id},'إلغاء جزاء '+payWho)})}
 function sheetHtml(r){if(!r.sheet)return '<p>حدّث برنامج الكاشير</p>';var no='<span class="tag bad">ما بصمش</span>';
  function two(l){if(!l.length)return no+'<br>'+no;return l.map(function(x){return esc(tm(x[0]))+'<br>'+(x[1]?esc(tm(x[1])):no)}).join('<br>')}
- return '<p><b>'+(r.zkId?'رقمه على جهاز البصمة: '+esc(r.zkId):'<span class="tag bad">لسه مش مربوط بجهاز البصمة</span>')+'</b></p>'+'<small>في كل خانة: الدخول فوق والخروج تحت.</small><div class="sheet">'+table(['اليوم / الساعات','جهاز البصمة','الأبلكيشن'],r.sheet.slice().reverse().map(function(d){var over=d.ms-r.hours*36e5;
-  return [esc(dayName(d.day))+(d.st?'<br><span class="tag'+(d.st==='none'?' bad':'')+'">'+ABS[d.st]+'</span>':'')+(d.auto?'<br><span class="tag">انصراف تلقائي</span>':''),two(d.z),two(d.a)].map(function(c,i){return i?c:c+(d.st&&!d.ms?'':'<br><b>'+hm(d.ms)+'</b>'+(d.live?' <span class="tag">لسه موجود</span>':'')+(over>0?'<br><small>+'+hm(over)+' زيادة</small>':''))})}))+'</div>'}
+ var lt=0,lc=0;r.sheet.forEach(function(d){var n=attLate(d,r.start);if(n){lt+=n;lc++}});
+ return '<p><b>'+(r.zkId?'رقمه على جهاز البصمة: '+esc(r.zkId):'<span class="tag bad">لسه مش مربوط بجهاز البصمة</span>')+'</b></p>'+'<small>في كل خانة: الدخول فوق والخروج تحت.</small><div class="sheet">'+table(['اليوم / الساعات','التأخير','جهاز البصمة','الأبلكيشن'],r.sheet.slice().reverse().map(function(d){var over=d.ms-r.hours*36e5;
+  return [esc(dayName(d.day))+(d.st?'<br><span class="tag'+(d.st==='none'?' bad':'')+'">'+ABS[d.st]+'</span>':'')+(d.auto?'<br><span class="tag">انصراف تلقائي</span>':''),(function(n){return n?'<b class="neg">'+lateText(n)+'</b>':'-'})(attLate(d,r.start)),two(d.z),two(d.a)].map(function(c,i){return i?c:c+(d.st&&!d.ms?'':'<br><b>'+hm(d.ms)+'</b>'+(d.live?' <span class="tag">لسه موجود</span>':'')+(over>0?'<br><small>+'+hm(over)+' زيادة</small>':''))})}))+'</div><p style="font-size:18px"><b>مجموع التأخير: '+(lt?lateText(lt)+' ('+lc+' يوم)':'مفيش')+'</b></p>'}
 function earlyHtml(L){var x=L.early||[];if(!x.length)return '';return card('<b style="color:#b91c1c">🚪 انصراف بدري ('+x.length+')</b>'+x.map(function(e){var mins=Math.round(e.short/6e4);return '<div style="padding:6px 0;border-top:1px solid #eee"><b>'+esc(e.n)+'</b> — '+esc(dayName(e.day))+'<br><small>حضر '+esc(tm(e.in))+' • مشي '+esc(tm(e.out))+' • ناقص '+Math.floor(mins/60)+':'+('0'+mins%60).slice(-2)+' من '+e.need+' ساعات</small></div>'}).join(''))}
 // تأكيد إن بيانات البصمة اتسحبت قبل قفل الحساب
 function zkHtml(){var z=D.live.zkSt;if(!z)return card('<span class="tag bad">جهاز البصمة مش مربوط بالكاشير</span>');var old=!z.at||Date.now()-z.at>6e5;
@@ -913,4 +917,4 @@ function openShift(id){open=id;run(function(t){if(!t)return;var s=JSON.parse(t),
 setInterval(function(){load(false)},10000);
 try{sessionStorage.removeItem('oro_as');key=localStorage.getItem('oro_key')||sessionStorage.getItem('oro_key_s')||'';var vw=key&&JSON.parse(sessionStorage.getItem('oro_view')||'null');if(vw){tab=vw.tab;stab=vw.stab;payWho=vw.who;payMon=vw.mon;camSide=vw.cam;open=vw.open;backY=vw.y||0}}catch(e){}if(key)load(true);
 </script></body>
-<!--oro v215--></html>
+<!--oro v216--></html>
