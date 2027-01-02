@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v216</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v219</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -3647,6 +3647,7 @@ function lateRows(n,month){const p=D.pay?.[n];if(!p?.start)return[];const [h,mi]
 function payRow(n,month,checks){const now=Date.now(),sh=shiftHours(n),salary=D.pay?.[n]?.salary||0,today=bday(now),days={};
  payAtt(n).filter(a=>monthOf(a.in)===month).sort((a,b)=>a.in-b.in).forEach(a=>{const d=days[bday(a.in)]=days[bday(a.in)]||{day:bday(a.in),spans:[],ms:0,miss:0};const live=!a.out&&now-a.in<sh*36e5&&(a.zk||openAtt(n)===a);d.spans.push([a.in,a.out||0,live?1:0]);if(a.auto)d.auto=1;if(a.out)d.ms+=a.out-a.in;else if(live)d.ms+=now-a.in;else d.shut=1});Object.values(days).forEach(d=>{if(d.shut){d.ms=Math.max(d.ms,sh*36e5);d.auto=1}});
  const ot=(D.ot||[]).filter(o=>o.name===n&&o.day.slice(0,7)===month).sort((a,b)=>a.day<b.day?-1:1).map(o=>{const over=Math.max(0,(days[o.day]?.ms||0)/36e5-sh),worked=o.amount?o.hours:Math.floor(Math.min(over,o.hours)*100)/100;return{id:o.id,day:o.day,hours:o.hours,rate:o.rate,worked,v:o.amount||r2(worked*o.rate)}});
+ Object.values(days).forEach(d=>{d.ms=Math.min(d.ms,sh*36e5)});
  // الغياب: من أول يوم اتسجل فيه حضور على السيستم لحد امبارح
  const first=payAtt(n).reduce((m,a)=>Math.min(m,a.in),Infinity),absent=[],worked=new Set([...(D.att||[]).map(a=>bday(a.in)),...allPunches().map(bday)]);if(first<Infinity){const [y,mm]=month.split('-').map(Number);for(let t=new Date(y,mm-1,1,12);t.getMonth()===mm-1;t.setDate(t.getDate()+1)){const k=bday(+t);if(k>=bday(first)&&k<today&&!days[k]&&worked.has(k))absent.push(k)}}
  const done_=(D.payroll||[]).find(p=>p.name===n&&p.month===month),mine=done_?(checks[n]||[]).filter(c=>done_.checks?done_.checks.includes(c.id):monthOf(c.at)===month):month>=dueMonth(n)?pendingChecks(n,checks[n]).filter(c=>month===dueMonth(n)?monthOf(c.at)<=month:monthOf(c.at)===month):[],fines=(D.fines||[]).filter(f=>f.name===n&&(f.month||monthOf(f.at))===month).map(f=>({id:f.id,at:f.at,v:f.v,why:f.why})),adj=(D.payAdj||[]).filter(a=>a.name===n&&a.month===month),list=Object.values(days),kind=t=>sum_(adj.filter(a=>a.type===t),a=>a.v);
@@ -4193,7 +4194,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='216'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='219'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
