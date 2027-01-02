@@ -978,7 +978,7 @@ function canSend(c){var p=(D&&D.perm)||'full';if(p==='full')return true;
  if(p==='price'&&(c.type==='price'||c.type==='editItem')&&c.price!=null)return true;
  alert_(p==='price'?'حسابك بيعدّل الأسعار بس 👀':'حسابك مشاهدة بس 👀');return false}
 function send(c){if(!canSend(c))return;run(function(ok){if(!ok){$('msg').textContent='اليوزر أو الباسورد غلط';return}alert_('اتبعت للكاشير');load(false)}).addCommand(key,c)}
-function alert_(t){var e=document.getElementById('toast');if(e)e.remove();e=document.createElement('div');e.id='toast';e.textContent=t;e.style.cssText='position:fixed;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:98;background:#222;color:#fff;border-radius:12px;padding:14px;text-align:center;font-weight:bold;pointer-events:none';document.body.appendChild(e);setTimeout(function(){e.remove()},4000)}
+function alert_(t){var e=document.getElementById('toast');if(e)e.remove();e=document.createElement('div');e.id='toast';e.textContent=t;e.style.cssText='position:fixed;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:98;background:#222;color:#fff;border-radius:10px;padding:8px 12px;font-size:13px;width:max-content;max-width:90vw;margin:0 auto;text-align:center;font-weight:bold;pointer-events:none';document.body.appendChild(e);setTimeout(function(){e.remove()},4000)}
 function saveItem(id){send({type:'price',id:id,name:$('en').value,price:$('ep').value,tprice:$('et').value,label:'تعديل '+$('en').value+' ← '+$('ep').value})}
 function addItem(){if(!$('an').value||!val('ac')||!val('as')||!$('ap').value)return alert_('اكتب الاسم والقسم والمجموعة والسعر');send({type:'addItem',name:$('an').value,cat:val('ac'),sub:val('as'),price:$('ap').value,label:'صنف جديد '+$('an').value})}
 function editTable(i,j){var hl=D.live.halls[i],t=hl.tables[j];
@@ -993,4 +993,4 @@ function openShift(id){open=id;run(function(t){if(!t)return;var s=JSON.parse(t),
 setInterval(function(){load(false)},10000);
 try{sessionStorage.removeItem('oro_as');key=localStorage.getItem('oro_key')||sessionStorage.getItem('oro_key_s')||'';var vw=key&&JSON.parse(sessionStorage.getItem('oro_view')||'null');if(vw){tab=vw.tab;stab=vw.stab;payWho=vw.who;payMon=vw.mon;camSide=vw.cam;open=vw.open;backY=vw.y||0;payListY=vw.ly||0}}catch(e){}if(key)load(true);
 </script></body>
-<!--oro v233--></html>
+<!--oro v234--></html>

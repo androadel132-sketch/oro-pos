@@ -109,9 +109,9 @@ header{padding:6px 10px}header img{height:36px}header button{font-size:15px;padd
 .lf{display:block;font-size:13px;font-weight:bold;color:#15803d}.lf.low{color:#dc2626}
 dialog.pick{width:min(560px,92vw)}.pl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0;max-height:52vh;overflow:auto}.pl button{min-height:52px;font-weight:bold}.pl button[hidden],.people button[hidden]{display:none}
 .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:12px 0}.people button{min-height:80px;font-size:19px}.people small{display:block;font-size:14px;color:#15803d}.people small.owe{color:#dc2626;font-weight:bold}
-.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#15803d;color:#fff;font-weight:bold;font-size:20px;padding:14px 22px;border-radius:14px;z-index:99;box-shadow:0 6px 20px #0005}
+#toasts{position:fixed;bottom:10px;left:10px;z-index:99;display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:min(320px,80vw)}.toast{background:#15803d;color:#fff;font-weight:bold;font-size:13px;line-height:1.5;padding:7px 12px;border-radius:10px;box-shadow:0 3px 10px #0004;cursor:pointer}
 .lnote{display:inline-block;background:#fef3c7;color:#92400e;font-weight:700;border-radius:6px;padding:1px 8px}
-.toast.warn{background:#b91c1c;top:140px}
+.toast.warn{background:#b91c1c}
 /* ترتيب شاشة البيع */
 @media screen{
 header button{white-space:nowrap;border-radius:12px}
@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v233</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v234</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -4154,7 +4154,7 @@ function frCount(){let n=0;D.orders.forEach(o=>{if(o.status!=='open'&&o.status!=
  if(frStock!==null&&n>frStock)frCredits.push({at:Date.now(),n:n-frStock});frStock=n;frCredits=frCredits.filter(c=>Date.now()-c.at<12*6e4)}
 async function frFeed(){if(!helper||winDead||frBusy)return;frCount();frBusy=true;try{const verdicts=[];let open=await(await api('/cam/fridge',{method:'POST',body:'{"Verdicts":[]}'})).json();
  for(const e of open){const k=frCredits.findIndex(c=>c.at>=e.id-10*6e4&&c.at<=e.id+6e4);if(k>=0){frCredits.splice(k,1);verdicts.push({ID:e.id,Alert:false,Why:'فيه أوردر'})}
-  else if(Date.now()-e.id>65000){verdicts.push({ID:e.id,Alert:true,Why:'التلاجة اتفتحت ومفيش أوردر'});const text='🧊 التلاجة اتفتحت الساعة '+clock(e.id)+' من غير أوردر. الفيديو في صفحة المالك.';pushOwner(text,'ORO CAFE - التلاجة');log(text);toast(text)}}
+  else if(Date.now()-e.id>65000){verdicts.push({ID:e.id,Alert:true,Why:'التلاجة اتفتحت ومفيش أوردر'});const text='🧊 التلاجة اتفتحت الساعة '+clock(e.id)+' من غير أوردر. الفيديو في صفحة المالك.';log(text)}}
  if(verdicts.length)await api('/cam/fridge',{method:'POST',body:JSON.stringify({Verdicts:verdicts})})}catch(e){}frBusy=false}
 setInterval(()=>{if(D)frFeed()},3000);
 async function fridgeSetup(){if(!await pinOk())return;const cm=await(await api('/cam/fridge/camera')).json(),j=await(await api('/cam/fridge/config')).json(),c=j.cfg,subs=[...new Set(D.items.filter(i=>i.cat!=='مأكولات'&&i.cat!=='شيشة').map(i=>i.sub))],on=frGroups();frBox=c.W?{x:c.X,y:c.Y,w:c.W,h:c.H}:{x:.3,y:.25,w:.4,h:.5};
@@ -4279,7 +4279,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='233'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='234'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
@@ -4341,7 +4341,7 @@ function selfOrder(c,lines){const who=String(c.captain),o=Object.assign(blank('�
 function orderLost(c,why){const items=(c.lines||[]).map(l=>(D.items.find(i=>i.id===l.item)?.name||'صنف')+' ×'+l.qty).join('، ');D.lost=[...(D.lost||[]).slice(-19),{id:c.cid,at:Date.now(),table:String(c.table||'طلب ستاف'),captain:String(c.captain),items,why}];log('أوردر ما نزلش '+(c.table||'')+' ('+c.captain+'): '+items+' - '+why);save();beep();lostDraw()}
 function lostDraw(){let el=$('#lost');if(!(D.lost||[]).length)return el?.remove();if(!el){el=document.createElement('div');el.id='lost';el.style.cssText='position:fixed;bottom:8px;left:8px;z-index:50;max-width:420px;max-height:45vh;overflow:auto;background:#b91c1c;color:#fff;border-radius:12px;padding:10px;font-weight:700';document.body.appendChild(el)}el.innerHTML='⚠️ أوردرات من الموبايل ما نزلتش'+D.lost.map((o,i)=>`<div style="border-top:1px solid #fff6;margin-top:6px;padding-top:6px">${esc(o.table)} • ${esc(o.captain)}<br>${esc(o.items)}<br><small>${esc(o.why)}</small><br><button onclick="lostOk(${i})">تمام، اتراجع</button></div>`).join('')}
 function lostOk(i){D.lost.splice(i,1);save();lostDraw()}
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;d.onclick=()=>d.remove();document.body.appendChild(d);setTimeout(()=>d.remove(),8000)}
+function toast(t){let box=$('#toasts');if(!box){box=document.createElement('div');box.id='toasts';document.body.appendChild(box)}[...box.children].forEach(e=>{if(e.textContent===t)e.remove()});const d=document.createElement('div');d.className='toast';d.textContent=t;d.onclick=()=>d.remove();box.appendChild(d);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>d.remove(),5000)}
 // باسورد لكل كابتن: بيتعمل على الجهاز نفسه ومش مكتوب في الكود
 function newPin(){let p;do p=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000);while(Object.values(D.capPins).includes(p));return p}
 function capPins(){D.capPins=D.capPins||{};let n=0;D.staffList.forEach(x=>{if(!D.capPins[x]){D.capPins[x]=newPin();n++}});if(n)save();return Object.fromEntries(D.staffList.map(x=>[x,D.capPins[x]]))}
@@ -4476,14 +4476,17 @@ const VER=+[...document.scripts].map(s=>s.textContent).join('').match(/<small>v(
 let newVer=0,lastTouch=Date.now();['pointerdown','keydown'].forEach(e=>addEventListener(e,()=>lastTouch=Date.now(),true));
 async function checkUpdate(){if(!helper||!D.ghUser)return{};try{const j=await(await api('/update/check?user='+encodeURIComponent(D.ghUser))).json();if(j.latest>VER)newVer=j.latest;return j}catch(e){return{error:'مقدرتش أدور على تحديث'}}}
 // التحديث بيتركب لوحده حتى والشيفت مفتوح، بس لما مفيش حاجة على الشاشة ممكن تضيع
-const safeToReload=()=>Date.now()-lastTouch>60000&&!document.querySelector('dialog[open]')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')&&(!order?.lines.length||order.status==='open'&&order.lines.every(l=>l.conf===l.qty));
+const codeBox=()=>{const i=document.querySelector('#dlg[open] #rpc,#dlg[open] #spc');return !!i&&!i.value&&document.querySelectorAll('dialog[open]').length===1};
+const safeToReload=(idle=60000)=>Date.now()-lastTouch>idle&&(codeBox()||!document.querySelector('dialog[open]')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))&&(!order?.lines.length||order.status==='open'&&order.lines.every(l=>l.conf===l.qty));
 // لو نسخة معينة ما ركبتش ٣ مرات، ما نفضلش نعمل ريفرش عليها
 const updTries=()=>{try{const u=JSON.parse(localStorage.getItem('oro_upd')||'{}');return u.v===newVer?u.n:0}catch(e){return 0}};
-function applyWhenIdle(){if(newVer&&updTries()<3&&safeToReload()){try{localStorage.setItem('oro_upd',JSON.stringify({v:newVer,n:updTries()+1}))}catch(e){}try{if(authed)sessionStorage.setItem('oro_keep',Date.now())}catch(e){}location.reload()}}
+let newAt=0,upShift=0;
+function applyWhenIdle(){if(newVer&&!newAt)newAt=Date.now();if(newVer&&updTries()<3&&safeToReload(Date.now()-newAt>3e5?10000:60000)){try{localStorage.setItem('oro_upd',JSON.stringify({v:newVer,n:updTries()+1}))}catch(e){}try{if(authed)sessionStorage.setItem('oro_keep',Date.now())}catch(e){}location.reload()}}
 // كل دقيقة بنبص على رقم النسخة، ولو الملف ما اتغيرش النت بيرد من غير ما ينزله تاني
 async function peekUpdate(){if(!helper||!D.ghUser||newVer)return;try{const t=await(await fetch('https://raw.githubusercontent.com/'+D.ghUser+'/oro-pos/main/index.html',{cache:'no-cache'})).text(),v=+(t.match(/<small>v(\d+)<\/small>/)||[])[1];if(v>VER)await checkUpdate()}catch(e){}}
 function saveGh(){const u=$('#gh').value.trim();if(u&&!/^[A-Za-z0-9-]{1,39}$/.test(u))return alert('اكتب اسم المستخدم بس');D.ghUser=u;save();if(!u)return alert('اتلغى التحديث من النت');checkUpdate().then(j=>alert(j.error||(newVer?'في تحديث v'+newVer+'، دوس 🔄 تحديث':'تمام، إنت على آخر نسخة')))}
 const ghForm=()=>`<div class="row"><label>اسم حساب GitHub (للتحديث من النت)</label><input id="gh" dir="ltr" style="max-width:260px" value="${esc(D.ghUser||'')}"><button onclick="saveGh()">حفظ</button></div>`;
-if(helper){api('/update/ok?v='+VER).catch(()=>{});setTimeout(checkUpdate,5000);setTimeout(checkUpdate,360000);setInterval(checkUpdate,1800000);setInterval(peekUpdate,60000);setInterval(applyWhenIdle,5000)}
+if(helper){api('/update/ok?v='+VER).catch(()=>{});setTimeout(checkUpdate,5000);setTimeout(checkUpdate,360000);setInterval(checkUpdate,1800000);setInterval(peekUpdate,60000);setInterval(applyWhenIdle,5000);setInterval(shiftUpdate,15000)}
+function shiftUpdate(){const s=D.shift;if(!s||upShift===s.id||Date.now()-s.start<3e5)return;upShift=s.id;return checkUpdate().then(applyWhenIdle)}
 
 </script></body></html>
