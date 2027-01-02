@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v219</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v221</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -2913,7 +2913,7 @@ const costKnown=r=>!!r?.length&&r.every(p=>matById(p.m)?.cost>0);
 // خامات قربت تخلص: على الحد الأدنى لو متحدد، وإلا فاضل أقل من 3 أيام بمعدل آخر أسبوع. الخامة اللي لسه ما اتجردتش ما بتنبهش
 function lowStock(){const from=Date.now()-7*864e5,use={},known=new Set(D.stock.filter(v=>v.q>0).map(v=>v.m));
  D.orders.forEach(o=>{if(o.status!=='paid'||(o.paidAt||o.at)<from)return;o.lines.forEach(l=>[l.item,...(l.extras||[]).map(e=>e.item)].forEach(k=>(D.items.find(i=>i.id===k)?.recipe||[]).forEach(r=>use[r.m]=(use[r.m]||0)+r.q*l.qty)))});
- return D.materials.filter(a=>a.min>0?a.qty<=a.min:known.has(a.id)&&(a.qty<=0||a.qty<(use[a.id]||0)/7*3)).map(a=>[a.name,r3(a.qty),a.unit||''])}
+ return D.materials.filter(a=>!a.nc).filter(a=>a.min>0?a.qty<=a.min:known.has(a.id)&&(a.qty<=0||a.qty<(use[a.id]||0)/7*3)).map(a=>[a.name,r3(a.qty),a.unit||''])}
 function move_(a,q,text,type){a.qty=r3(a.qty+q);D.stock.push({at:Date.now(),m:a.id,name:a.name,q:r3(q),text,type,by:byName(),v:r2(q*(a.cost||0))})}
 function period(){const today=bday(Date.now());if(!invTo)invTo=today;if(!invFrom)invFrom=bday(Date.now()-29*864e5);return t=>bday(t)>=invFrom&&bday(t)<=invTo}
 const periodBar=()=>`<div class="row"><label>من</label><input type="date" style="width:auto" value="${invFrom}" onchange="invFrom=this.value;render()"><label>إلى</label><input type="date" style="width:auto" value="${invTo}" onchange="invTo=this.value;render()"></div>`;
@@ -3403,7 +3403,10 @@ function saveCaps(){D.waiters=[...document.querySelectorAll('#dlg .nt.on')].map(
 const ZK_SINCE=+new Date(2026,0,1),RULES_FROM='2026-11'; // البصمة من أول 2026، واللايحة من نوفمبر
 function zkTimes(n){const id=D.zk?.map?.[n];return id&&D.zk.log?.[id]||[]}
 // الجهاز مش بيفرّق دخول من خروج بثقة: أول بصمة حضور واللي بعدها انصراف (لحد 16 ساعة)، والمكررة خلال 3 دقايق بتتلغي
-function zkSpans(n){const MAX=Math.min(16,shiftHours(n)+5)*36e5,out=[],app=(D.att||[]).filter(a=>a.name===n);let last=0,open=null;
+let PM=null;const memo=(k,f)=>{if(!PM)return f();let v=PM.get(k);if(v===undefined)PM.set(k,v=f());return v};
+const ZC=new Map();
+function zkSpans(n){const l=memo('z'+n,()=>{const t=zkTimes(n);let a=0,i=0,o=0;for(const x of D.att||[])if(x.name===n){a++;i+=x.in;o+=x.out||0}const k=[shiftHours(n),t.length,t[0],t[t.length-1],a,i,o].join();let c=ZC.get(n);if(!c||c.k!==k)ZC.set(n,c={k,v:zkSpans_(n)});return c.v});return l.map(s=>({...s}))}
+function zkSpans_(n){const MAX=Math.min(16,shiftHours(n)+5)*36e5,out=[],app=(D.att||[]).filter(a=>a.name===n);let last=0,open=null;
  for(const t of zkTimes(n)){if(t-last<18e4)continue;last=t;
   // انصرف من الأبلكيشن ومبصمش خروج: البصمة الجاية حضور جديد
   if(open){const q=app.find(a=>a.out&&Math.abs(a.in-open.in)<36e5&&a.out>open.in+36e5&&a.out<t-36e5);if(q){open.out=q.out;open=null}}
@@ -3417,9 +3420,12 @@ function zkSpans(n){const MAX=Math.min(16,shiftHours(n)+5)*36e5,out=[],app=(D.at
 function zkApply(){if(!D.zk)return;for(const n of Object.keys(D.zk.map||{})){const z=zkSpans(n);for(const a of D.att||[]){if(a.name!==n||Date.now()-a.in>2*864e5)continue;const s=z.find(s=>Math.abs(s.in-a.in)<36e5);if(!s)continue;
  if(s.in<a.in){a.in=s.in;a.inPos=0}if(!a.out&&s.out>a.in){endAtt(a,s.out);a.byZk=1;log('انصراف بالبصمة '+n+' '+clock(s.out))}}}}
 // الموظف بيبصم على الجهاز وفي الأبلكيشن: اليوم بيتحسب مرة واحدة. البصمة هي الأساس، والأبلكيشن بيكمل الناقص
-function payAtt(n){const z=zkSpans(n),app=(D.att||[]).filter(a=>a.name===n);for(const s of z){app.forEach(a=>{if(a.in<s.in&&s.in-a.in<36e5)s.in=a.in});if(s.out)continue;const same=app.filter(a=>bday(a.in)===bday(s.in)),early=same.find(a=>a.in<s.in-36e5),late=Math.max(0,...same.map(a=>a.out||0));if(early){s.out=late>s.in?late:s.in;s.in=early.in}else if(late>s.in+18e4&&late-s.in<=16*36e5)s.out=late}
+function payAtt(n){return memo('a'+n,()=>dayFixed(n,payAtt_(n)))}
+// تعديل المالك لليوم بإيده بيغلب البصمة والأبلكيشن، من غير ما يمسح السجل الأصلي
+function dayFixed(n,l){const f=D.dayFix?.[n];if(!f)return l;return[...l.filter(a=>!f[bday(a.in)]),...Object.values(f).filter(x=>x.in).map(x=>({in:x.in,out:x.out,fix:1}))]}
+function payAtt_(n){const z=zkSpans(n),app=(D.att||[]).filter(a=>a.name===n);for(const s of z){app.forEach(a=>{if(a.in<s.in&&s.in-a.in<36e5)s.in=a.in});if(s.out)continue;const same=app.filter(a=>bday(a.in)===bday(s.in)),early=same.find(a=>a.in<s.in-36e5),late=Math.max(0,...same.map(a=>a.out||0));if(early){s.out=late>s.in?late:s.in;s.in=early.in}else if(late>s.in+18e4&&late-s.in<=16*36e5)s.out=late}
  const days=new Set(z.map(a=>bday(a.in)));return[...z.map(a=>({...a,zk:1})),...app.filter(a=>!days.has(bday(a.in)))]}
-const allPunches=()=>Object.values(D.zk?.map||{}).flatMap(id=>D.zk.log?.[id]||[]);
+const allPunches=()=>memo('all',()=>Object.values(D.zk?.map||{}).flatMap(id=>D.zk.log?.[id]||[]));
 async function zkAsk(ip,key){return(await api('/zk/read',{method:'POST',body:JSON.stringify({ip,key,since:ZK_SINCE})})).json()}
 function zkMerge(r){const log=D.zk.log||{};for(const p of r.punches){const a=log[p.u]=log[p.u]||[];if(!a.includes(p.t))a.push(p.t)}Object.values(log).forEach(a=>a.sort((x,y)=>x-y));D.zk.log=log;D.zk.users=r.users.map(u=>({id:u.id,name:u.name}));zkApply()}
 let zkBusy=false;
@@ -3595,7 +3601,8 @@ function nameIn(text){const w=words(text),has=(x,k)=>x===k||['ل','و','ب','و�
  let hit=names.filter(([n,t])=>t.length&&w.some((x,i)=>t.every((k,j)=>j?w[i+j]===k:has(x,k))));
  if(!hit.length){const key=t=>t.filter(k=>k.length>2&&!TITLES.includes(k))[0];hit=names.filter(([n,t])=>{const k=key(t);return k&&w.some(x=>has(x,k))&&names.filter(a=>a[1].includes(k)).length===1})}
  return hit.length===1?hit[0][0]:''}
-function staffExps(){const by={};[...D.expenses,...(D.ext||[])].forEach(e=>{const n=e.who||nameIn(e.text);if(!n)return;const auto=e.who?!!e.adv:e.acc!=='مشتريات خامات'&&(ADVW.test(e.text)||ADVW.test(e.acc||''));
+function staffExps(){return memo('exps',staffExps_)}
+function staffExps_(){const by={};[...D.expenses,...(D.ext||[])].forEach(e=>{const n=e.who||nameIn(e.text);if(!n)return;const auto=e.who?!!e.adv:e.acc!=='مشتريات خامات'&&(ADVW.test(e.text)||ADVW.test(e.acc||''));
   (by[n]=by[n]||[]).push({at:e.at,text:e.text,v:e.v,adv:(D.expAdv||{})[e.at]??auto})});
  Object.values(by).forEach(l=>l.sort((a,b)=>a.at-b.at));return by}
 function monthExps(n,month,list){const all=list||[],P=(D.payroll||[]).filter(p=>p.name===n),done_=P.find(p=>p.month===month);
@@ -3631,11 +3638,12 @@ function staffChecks(){const by={};D.orders.forEach(o=>{if(o.type!=='استاف'
  return by}
 // القبض يوم 5 عن الشهر اللي فات: كل الشيكات اللي لسه ما اتخصمتش لحد آخر الشهر (اتحصلت أو لأ). اللي من يوم 1 بيترحل للشهر اللي بعده
 const prevMonth=()=>{const [y,mm]=monthOf(Date.now()).split('-').map(Number);return monthOf(+new Date(y,mm-2,15,12))};
-function dueMonth(n){const prev=prevMonth(),had=(D.att||[]).some(a=>monthOf(a.in)<=prev)||allPunches().some(t=>monthOf(t)<=prev)||D.orders.some(o=>o.type==='استاف'&&monthOf(o.paidAt||o.at)<=prev)||(staffExps()[n]||[]).some(e=>monthOf(e.at)<=prev);return had&&!(D.payroll||[]).some(p=>p.name===n&&p.month===prev)?prev:monthOf(Date.now())}
+function dueMonth(n){return memo('due'+n,()=>dueMonth_(n))}
+function dueMonth_(n){const prev=prevMonth(),had=(D.att||[]).some(a=>monthOf(a.in)<=prev)||allPunches().some(t=>monthOf(t)<=prev)||D.orders.some(o=>o.type==='استاف'&&monthOf(o.paidAt||o.at)<=prev)||(staffExps()[n]||[]).some(e=>monthOf(e.at)<=prev);return had&&!(D.payroll||[]).some(p=>p.name===n&&p.month===prev)?prev:monthOf(Date.now())}
 function pendingChecks(n,list){const p_=(D.payroll||[]).filter(p=>p.name===n);return (list||[]).filter(c=>!p_.some(p=>p.checks?p.checks.includes(c.id):monthOf(c.at)<=p.month&&c.at<=p.at))}
 // كشف يوم بيوم للمراجعة: بصمة الجهاز لوحدها، والأبلكيشن لوحده
 function attSheet(n,month,days,abs){const z={},a={},put=(o,k,x,y)=>{(o[k]=o[k]||[]).push([x,y||0])};zkSpans(n).forEach(s=>put(z,bday(s.in),s.in,s.out));(D.att||[]).filter(x=>x.name===n).sort((x,y)=>x.in-y.in).forEach(x=>put(a,bday(x.in),x.in,x.out));
- return [...new Set([...Object.keys(days),...abs.map(x=>x.day),...Object.keys(z),...Object.keys(a)])].filter(k=>k.startsWith(month)).sort().map(k=>({day:k,z:z[k]||[],a:a[k]||[],ms:days[k]?.ms||0,live:days[k]?.spans.some(s=>s[2])?1:0,auto:days[k]?.auto?1:0,st:abs.find(x=>x.day===k)?.st||''}))}
+ return [...new Set([...Object.keys(days),...abs.map(x=>x.day),...Object.keys(z),...Object.keys(a),...Object.keys(D.dayFix?.[n]||{})])].filter(k=>k.startsWith(month)).sort().map(k=>({day:k,z:z[k]||[],a:a[k]||[],ms:days[k]?.ms||0,live:days[k]?.spans.some(s=>s[2])?1:0,auto:days[k]?.auto?1:0,f:D.dayFix?.[n]?.[k]?[D.dayFix[n][k].in||0,D.dayFix[n][k].out||0]:0,st:abs.find(x=>x.day===k)?.st||''}))}
 // التأخير حسب اللايحة: أول مرة في الشهر إنذار، التانية ربع يوم، التالتة وما بعدها نص يوم. الميعاد لكل موظف، والقعدة الزيادة ما بتعوضش
 function lateRows(n,month){const p=D.pay?.[n];if(!p?.start)return[];const [h,mi]=p.start.split(':').map(Number),seen=new Set(),ex=D.excuse?.[n]||[],mine=(D.fines||[]).filter(f=>f.name===n&&f.pen==='late'&&f.month===month),out=[];let count=mine.length;
  payAtt(n).map(x=>x.in).sort((a,b)=>a-b).forEach(t=>{const s=new Date(t);s.setHours(h,mi,0,0);if(t<+s-4*36e5)s.setDate(s.getDate()-1);else if(t>=+s+20*36e5)s.setDate(s.getDate()+1);
@@ -3645,24 +3653,33 @@ function lateRows(n,month){const p=D.pay?.[n];if(!p?.start)return[];const [h,mi]
   const i=Math.min(count++,2),days=PENS.late[1][i];out.push({day:k,at:t,mins,ex:0,n:count,days,v:r2((p.salary||0)/30*days),what:PENS.late[2][i]})});
  return out}
 function payRow(n,month,checks){const now=Date.now(),sh=shiftHours(n),salary=D.pay?.[n]?.salary||0,today=bday(now),days={};
- payAtt(n).filter(a=>monthOf(a.in)===month).sort((a,b)=>a.in-b.in).forEach(a=>{const d=days[bday(a.in)]=days[bday(a.in)]||{day:bday(a.in),spans:[],ms:0,miss:0};const live=!a.out&&now-a.in<sh*36e5&&(a.zk||openAtt(n)===a);d.spans.push([a.in,a.out||0,live?1:0]);if(a.auto)d.auto=1;if(a.out)d.ms+=a.out-a.in;else if(live)d.ms+=now-a.in;else d.shut=1});Object.values(days).forEach(d=>{if(d.shut){d.ms=Math.max(d.ms,sh*36e5);d.auto=1}});
+ payAtt(n).filter(a=>monthOf(a.in)===month).sort((a,b)=>a.in-b.in).forEach(a=>{const d=days[bday(a.in)]=days[bday(a.in)]||{day:bday(a.in),spans:[],ms:0,miss:0};const live=!a.out&&now-a.in<sh*36e5&&(a.zk||openAtt(n)===a);d.spans.push([a.in,a.out||0,live?1:0]);if(a.auto)d.auto=1;if(a.fix)d.fix=1;if(a.out)d.ms+=a.out-a.in;else if(live)d.ms+=now-a.in;else d.shut=1});Object.values(days).forEach(d=>{if(d.shut){d.ms=Math.max(d.ms,sh*36e5);d.auto=1}});
  const ot=(D.ot||[]).filter(o=>o.name===n&&o.day.slice(0,7)===month).sort((a,b)=>a.day<b.day?-1:1).map(o=>{const over=Math.max(0,(days[o.day]?.ms||0)/36e5-sh),worked=o.amount?o.hours:Math.floor(Math.min(over,o.hours)*100)/100;return{id:o.id,day:o.day,hours:o.hours,rate:o.rate,worked,v:o.amount||r2(worked*o.rate)}});
  Object.values(days).forEach(d=>{d.ms=Math.min(d.ms,sh*36e5)});
  // الغياب: من أول يوم اتسجل فيه حضور على السيستم لحد امبارح
- const first=payAtt(n).reduce((m,a)=>Math.min(m,a.in),Infinity),absent=[],worked=new Set([...(D.att||[]).map(a=>bday(a.in)),...allPunches().map(bday)]);if(first<Infinity){const [y,mm]=month.split('-').map(Number);for(let t=new Date(y,mm-1,1,12);t.getMonth()===mm-1;t.setDate(t.getDate()+1)){const k=bday(+t);if(k>=bday(first)&&k<today&&!days[k]&&worked.has(k))absent.push(k)}}
+ const first=payAtt(n).filter(a=>!a.fix).reduce((m,a)=>Math.min(m,a.in),Infinity),absent=[],worked=memo('worked',()=>new Set([...(D.att||[]).map(a=>bday(a.in)),...allPunches().map(bday)]));if(first<Infinity){const [y,mm]=month.split('-').map(Number);for(let t=new Date(y,mm-1,1,12);t.getMonth()===mm-1;t.setDate(t.getDate()+1)){const k=bday(+t);if(k>=bday(first)&&k<today&&!days[k]&&worked.has(k))absent.push(k)}}
+ Object.entries(D.dayFix?.[n]||{}).forEach(([k,x])=>{if(x.off&&k.startsWith(month)&&k<today&&!days[k]&&!absent.includes(k))absent.push(k)});absent.sort();
  const done_=(D.payroll||[]).find(p=>p.name===n&&p.month===month),mine=done_?(checks[n]||[]).filter(c=>done_.checks?done_.checks.includes(c.id):monthOf(c.at)===month):month>=dueMonth(n)?pendingChecks(n,checks[n]).filter(c=>month===dueMonth(n)?monthOf(c.at)<=month:monthOf(c.at)===month):[],fines=(D.fines||[]).filter(f=>f.name===n&&(f.month||monthOf(f.at))===month).map(f=>({id:f.id,at:f.at,v:f.v,why:f.why})),adj=(D.payAdj||[]).filter(a=>a.name===n&&a.month===month),list=Object.values(days),kind=t=>sum_(adj.filter(a=>a.type===t),a=>a.v);
- const X=D.payImport?.[month],exact=!!(X?.exact&&X.names.includes(n)),zero=!!D.payReset?.[month],rules=!!(X?.rules&&X.names.includes(n)),exps=monthExps(n,month,staffExps()[n]),meals=exact||zero||rules?0:sum_(mine.filter(c=>c.at>(D.payEdit?.[month+'|'+n]||0)),c=>c.due),cashPaid=sum_(mine,c=>c.cash),fined=exact||zero?0:sum_(fines,f=>f.v),cut=kind('deduct'),adv=r2(kind('advance')+sum_(exps.filter(e=>e.adv),e=>e.v)),bonus=kind('bonus'),extra=sum_(ot,o=>o.v),paid=(D.payroll||[]).find(p=>p.name===n&&p.month===month);
+ const X=D.payImport?.[month],exact=!!(X?.exact&&X.names.includes(n)),zero=!!D.payReset?.[month],rules=!!(X?.rules&&X.names.includes(n)),exps=monthExps(n,month,staffExps()[n]),meals=exact||zero||rules?0:sum_(mine.filter(c=>c.at>(D.payEdit?.[month+'|'+n]||0)),c=>c.due),cashPaid=sum_(mine,c=>c.cash),fineFrom=zero?D.payReset[month].at:exact?X.at:0,fined=sum_(fines.filter(f=>f.at>fineFrom),f=>f.v),cut=kind('deduct'),adv=r2(kind('advance')+sum_(exps.filter(e=>e.adv),e=>e.v)),bonus=kind('bonus'),extra=sum_(ot,o=>o.v),paid=(D.payroll||[]).find(p=>p.name===n&&p.month===month);
  const abs=absRows(n,absent),absDays=sum_(abs,a=>a.days),absV=exact||month<RULES_FROM||paid&&paid.absV===undefined?0:r2(salary/30*absDays);
  const late=lateRows(n,month),lateV=exact||zero||paid&&paid.lateV===undefined?0:sum_(late,x=>x.v);
  return{exact:exact?1:0,start:D.pay?.[n]?.start||'',late,lateV,name:n,old:!paid&&month<dueMonth(n)?1:0,zkId:D.zk?.map?.[n]||'',sheet:attSheet(n,month,days,abs),disc:staffDisc(n),hours:sh,salary,present:list.length,ms:list.reduce((a,d)=>a+d.ms,0),miss:list.filter(d=>d.miss).length,days:list,absent,abs,absDays,absV,noSched:!hasSched(n),off:offOf(n),ot,extra,checks:mine,exps,meals,cashPaid,fines,fined,adj,cut,adv,bonus,net:r2(salary+extra+bonus-meals-fined-cut-adv-absV-lateV),paid:paid?{at:paid.at,net:paid.net}:null}}
 // كل الشهور من أول يوم على السيستم (آخر 6)
-function payData(){const checks=staffChecks(),set=new Set([monthOf(Date.now())]);(D.att||[]).forEach(a=>set.add(monthOf(a.in)));allPunches().forEach(t=>set.add(monthOf(t)));Object.values(checks).forEach(l=>l.forEach(c=>set.add(monthOf(c.at))));Object.values(staffExps()).forEach(l=>l.forEach(e=>set.add(monthOf(e.at))));
+function payData(){PM=new Map();try{return payData_()}finally{PM=null}}
+function payData_(){const checks=staffChecks(),set=new Set([monthOf(Date.now())]);(D.att||[]).forEach(a=>set.add(monthOf(a.in)));allPunches().forEach(t=>set.add(monthOf(t)));Object.values(checks).forEach(l=>l.forEach(c=>set.add(monthOf(c.at))));Object.values(staffExps()).forEach(l=>l.forEach(e=>set.add(monthOf(e.at))));
  const all=[...set].sort().reverse().slice(0,24);const sal=D.staffList.filter(n=>D.pay?.[n]?.salary),due=(sal.length?sal:D.staffList).some(n=>dueMonth(n)===prevMonth())?prevMonth():monthOf(Date.now());
  // التفاصيل بتتبعت للشهر الحالي واللي قبله والقبض، وأي شهر المالك يختاره (آخر 3 اختارهم)
  const months=[...new Set([monthOf(Date.now()),prevMonth(),due,...(D.payPick||[])])].sort().reverse();months.forEach(m=>{if(!all.includes(m))all.push(m)});all.sort().reverse();
  return{due,months,all,imported:Object.keys(D.payImport||{}),zeroed:Object.keys(D.payReset||{}),leave:LEAVE,pens:Object.entries(PENS).map(([k,v])=>[k,v[0]]),rows:Object.fromEntries(months.map(m=>[m,D.staffList.map(n=>payRow(n,m,checks))]))}}
 function payAct(c,done){const d=c.data||{},n=String(d.name||''),num=(v,msg,max=1e6)=>{const x=+String(v).replace(/[٠-٩]/g,k=>'٠١٢٣٤٥٦٧٨٩'.indexOf(k));if(v===''||v==null||!(x>=0&&x<=max))throw msg;return r2(x)},month=/^\d{4}-\d{2}$/.test(d.month)?d.month:monthOf(Date.now());
  if(c.op==='payPick'){if(!/^\d{4}-\d{2}$/.test(d.month))throw'اختار الشهر';D.payPick=[d.month,...(D.payPick||[]).filter(m=>m!==d.month)].slice(0,3);return done('عرض شهر '+d.month,'اتجاب الشهر')}
+ if(c.op==='payDay'){if(!D.staffList.includes(n))throw'مش موجود';const day=String(d.day||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw'اختار اليوم';if(day>bday(Date.now()))throw'اليوم ده لسه ماجاش';if((D.payroll||[]).some(p=>p.name===n&&p.month===day.slice(0,7)))throw'اتقبض الشهر ده، إلغي القبض الأول';
+  const at=v=>{const m=String(v||'').trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);if(!m)return 0;const t=new Date(day+'T00:00:00');t.setHours(+m[1],+m[2]);if(+m[1]<6)t.setDate(t.getDate()+1);return +t};
+  const f={...(D.dayFix?.[n]||{})};let what;
+  if(d.mode==='auto'){if(!f[day])throw'اليوم ده مش متعدّل';delete f[day];what='رجع للبصمة'}
+  else if(d.mode==='off'){f[day]={off:1,at:Date.now()};what='غياب'}
+  else{const a=at(d.in);if(!a)throw'اكتب ساعة الدخول';let b=at(d.out);if(String(d.out||'').trim()&&!b)throw'ساعة الخروج مش صح';if(b&&b<=a)b+=864e5;if(b-a>18*36e5)throw'راجع الساعات، أكتر من 18 ساعة';if(a>Date.now()||b>Date.now()+3e5)throw'الميعاد لسه ماجاش';f[day]={in:a,out:b||0,at:Date.now()};what=clock(a)+(b?' → '+clock(b):' (يوم كامل)')}
+  D.dayFix={...D.dayFix,[n]:f};return done('تعديل حضور '+n+' يوم '+day+': '+what,'اتعدل يوم '+day)}
  if(c.op==='payAdjDel'){const a=(D.payAdj||[]).find(a=>a.id===d.id);if(!a)throw'مش موجود';D.payAdj=D.payAdj.filter(x=>x!==a);return done('إلغاء '+a.v+' ج من حساب '+a.name,'اتلغى')}
  if(c.op==='otDel'){const o=(D.ot||[]).find(o=>o.id===d.id);if(!o)throw'مش موجود';D.ot=D.ot.filter(x=>x!==o);return done('إلغاء أوفر تايم '+o.name+' '+o.day,'اتلغى')}
  // شيت المرتبات: سلف الشهر تبقى من الشيت بس، والجزاءات والمشتريات تتخصم، وشيكات السيستم زي ما هي. وينفع التراجع
@@ -4005,6 +4022,11 @@ function countAuto(){if(D.count3012||Date.now()>Date.parse('2027-01-02'))return;
   list.forEach(i=>{if(!stockMat(i))i.recipe=[{m:a.id,q:1}];if(!i.price)noPrice.push(i.name)})});
  D.count3012=1;log('جرد الحلويات 30/12: '+COUNT3012.map(x=>x[0]+' '+x[1]).join('، '));save();
  if(noPrice.length)setTimeout(()=>alert('الجرد دخل. الأصناف دي لسه من غير سعر، حدده:\n'+noPrice.join('\n')),2000)}
+// تصفير المخزن كله (بطلب المالك 2/1): مرة واحدة، والأرصدة القديمة محفوظة في D.stockZero
+// الخامة بترجع «لسه ما اتجردتش» فما تنبهش ولا توقف البيع لحد ما الجرد الجديد يدخل
+function zeroAuto(){if(D.stockZero||Date.now()>Date.parse('2027-01-06'))return;const from=Date.parse('2027-01-02T03:04+02:00'),done=new Set(D.stock.filter(v=>v.type==='count'&&v.at>from).map(v=>v.m)),old={};
+ D.materials.forEach(a=>{if(done.has(a.id))return;old[a.id]=a.qty;if(a.qty)move_(a,-a.qty,'تصفير المخزن','zero');a.nc=1});
+ D.stockZero={at:Date.now(),qty:old};log('تصفير المخزن بالكامل: '+Object.keys(old).length+' خامة');save()}
 // لون الأزرار اللي المالك يختاره من لوحة التحكم (فاضي = الشكل العادي)
 function applyColor(){let s=document.getElementById('ctlcss');if(!s){s=document.createElement('style');s.id='ctlcss';document.head.appendChild(s)}const c=ctl().color;s.textContent=c?`button.p,nav button.on{background:${c}!important;color:#fff!important;border-color:${c}!important}`:''}
 // نغمة أهدى بطلب المالك، مرة واحدة
@@ -4175,7 +4197,7 @@ function upgrade17(){if(D.v>=17)return;if(D.idleMin!==0)D.idleMin=60;D.v=17;save
 // شيف طارق بدل ادم في فريق المطبخ (مرة واحدة). الباسورد بيتولد على الكاشير، ومش مكتوب في الكود
 function tarekAdd(){if(D.tarek1||!D.staffList.some(n=>n.startsWith('شيف')))return;let n=D.staffList.find(x=>x.includes('طارق'));if(!n){n='شيف طارق';D.staffList.push(n)}
  D.team=D.team||{bar:[],kitchen:[],shisha:[]};Object.keys(D.team).forEach(k=>D.team[k]=(D.team[k]||[]).filter(x=>x!==n&&!(k==='kitchen'&&/^شيف [اأآ]دم$/.test(x))));(D.team.kitchen=D.team.kitchen||[]).push(n);D.tarek1=1;capPins();save();log('اتضاف '+n+' لفريق المطبخ')}
-upgrade();upgrade2();upgrade3();upgrade4();upgrade5();upgrade6();upgrade7();upgrade8();upgrade9();upgrade10();upgrade11();upgrade12();upgrade13();upgrade14();upgrade15();upgrade16();upgrade17();upgrade18();upgrade19();upgrade20();upgrade21();upgrade22();upgrade23();upgrade24();upgrade25();upgrade26();upgrade27();upgrade28();upgrade29();upgrade30();upgrade31();upgrade32();upgrade33();upgrade34();upgrade35();upgrade36();upgrade37();upgrade38();dropStray();setInterval(autoStaff,5000);compact();setInterval(compact,6*36e5);ovenAuto();countAuto();barTeamAuto();applyColor();loyalAuto();toneAuto();orderToneAuto();camStart();
+upgrade();upgrade2();upgrade3();upgrade4();upgrade5();upgrade6();upgrade7();upgrade8();upgrade9();upgrade10();upgrade11();upgrade12();upgrade13();upgrade14();upgrade15();upgrade16();upgrade17();upgrade18();upgrade19();upgrade20();upgrade21();upgrade22();upgrade23();upgrade24();upgrade25();upgrade26();upgrade27();upgrade28();upgrade29();upgrade30();upgrade31();upgrade32();upgrade33();upgrade34();upgrade35();upgrade36();upgrade37();upgrade38();dropStray();setInterval(autoStaff,5000);compact();setInterval(compact,6*36e5);ovenAuto();countAuto();zeroAuto();barTeamAuto();applyColor();loyalAuto();toneAuto();orderToneAuto();camStart();
 tarekAdd();
 // الموبايل على نفس الواي فاي: البرنامج بيبعت البيانات وياخد التعديلات كل 5 ثواني
 let phoneHave=null,phoneBusy=null,phoneApplied=0,phoneAgain=false,phoneFails=0;
@@ -4194,7 +4216,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='219'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='221'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
