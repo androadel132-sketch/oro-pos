@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v236</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v237</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -4079,6 +4079,17 @@ function pxAuto(){if(D.px0201)return;const old=[],miss=[];
   [65,'سندوتش بطاطس','ساندوتش بطاطس'],[95,'سندوتش شيش','ساندوتش شيش طاووق'],[85,'سندوتش سجق','ساندوتش سجق'],[99,'سندوتش كفتة','ساندوتش كفتة'],[175,'ميكسيكان هوت دوج'],[185,'فاهيتا تشيكن ساندوتش'],[175,'اورو تشيكن ساندوتش']]
  .forEach(([p,...names])=>{const l=D.items.filter(i=>names.some(n=>norm(n)===norm(i.name)));if(!l.length)return miss.push(names[0]);l.forEach(i=>{if(i.price!==p){old.push([i.id,i.price,p]);i.price=p}})});
  D.px0201={at:Date.now(),old,miss};log('أسعار المنيو الجديدة: اتغير '+old.length+' صنف'+(miss.length?' • مش موجود: '+miss.join('، '):''));save();render();if(miss.length)toast('أسعار المنيو: ما لقيتش '+miss.join('، '))}
+// أي خامة في المخزن وحدتها كنز تنزل في المنيو (سوفت درينك) وبيع الواحدة يخصم كنز. كل خامة مرة واحدة.
+const CAN=/^(كنز|كنزه|كنزة|كانز|كانزه|كانزة|كانزايه|كان|can|cans)$/i;
+function canAuto(){const done=new Set(D.canDone||[]),names=[];let linked=0;
+ D.materials.forEach(a=>{if(done.has(a.id)||!CAN.test(String(a.unit||'').trim()))return;done.add(a.id);
+  const sq=x=>norm(x).replace(/\s+/g,''),same=D.items.filter(i=>sq(i.name)===sq(a.name));
+  if(same.length){same.forEach(i=>{if(!i.recipe?.length){i.recipe=[{m:a.id,q:1}];linked++}});return}
+  if(D.items.some(i=>i.recipe?.length===1&&i.recipe[0].m===a.id))return;
+  D.items.push({id:Math.max(0,...D.items.map(i=>i.id))+1,name:a.name,cat:'مشروبات',sub:'سوفت درينك',code:'',price:0,tprice:'',img:'',printer:'',recipe:[{m:a.id,q:1}]});names.push(a.name)});
+ if(done.size===(D.canDone||[]).length)return;D.canDone=[...done];
+ if(names.length||linked){log('كنز من المخزن للمنيو: '+(names.join('، ')||'—')+(linked?' • اتربط '+linked+' صنف':''));if(names.length)toast('اتضاف '+names.length+' صنف في السوفت درينك، حدد أسعارهم')}
+ save();if(view==='pos'&&!document.querySelector('dialog[open]')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))render()}
 function kitBack(){if(!D.rec0102||D.kitBack||!D.recBk)return;let n=0;D.recBk.list.forEach(([id,r])=>{const i=D.items.find(i=>i.id===id);if(!i||i.recipe?.length||!['kitchen','shisha'].includes(stationOf(id)))return;const p=r.filter(x=>matById(x.m));if(p.length){i.recipe=p.map(x=>({...x}));n++}});D.kitBack=Date.now();if(n)log('رجوع ريسبي المطبخ والشيشة: '+n);save()}
 const recPending=()=>!D.rec0102&&Date.now()<Date.parse('2027-01-10')&&D.materials.some(a=>norm(a.name)===norm('بن اسبريسو'));
 function recAsk(){if(!recPending())return sheetAsk();modal(`<h3>الريسبي الجديد</h3><p>اكتب الكود عشان الريسبي الجديد يتحط مكان القديم.</p><input id="rpc" dir="ltr" autocomplete="off" placeholder="xxxx-xxxx-xxxx"><div class="row" style="margin-top:12px"><button class="p" onclick="recApply()">حط الريسبي</button><button onclick="close()">بعدين</button></div>`)}
@@ -4266,7 +4277,7 @@ function upgrade17(){if(D.v>=17)return;if(D.idleMin!==0)D.idleMin=60;D.v=17;save
 // شيف طارق بدل ادم في فريق المطبخ (مرة واحدة). الباسورد بيتولد على الكاشير، ومش مكتوب في الكود
 function tarekAdd(){if(D.tarek1||!D.staffList.some(n=>n.startsWith('شيف')))return;let n=D.staffList.find(x=>x.includes('طارق'));if(!n){n='شيف طارق';D.staffList.push(n)}
  D.team=D.team||{bar:[],kitchen:[],shisha:[]};Object.keys(D.team).forEach(k=>D.team[k]=(D.team[k]||[]).filter(x=>x!==n&&!(k==='kitchen'&&/^شيف [اأآ]دم$/.test(x))));(D.team.kitchen=D.team.kitchen||[]).push(n);D.tarek1=1;capPins();save();log('اتضاف '+n+' لفريق المطبخ')}
-upgrade();upgrade2();upgrade3();upgrade4();upgrade5();upgrade6();upgrade7();upgrade8();upgrade9();upgrade10();upgrade11();upgrade12();upgrade13();upgrade14();upgrade15();upgrade16();upgrade17();upgrade18();upgrade19();upgrade20();upgrade21();upgrade22();upgrade23();upgrade24();upgrade25();upgrade26();upgrade27();upgrade28();upgrade29();upgrade30();upgrade31();upgrade32();upgrade33();upgrade34();upgrade35();upgrade36();upgrade37();upgrade38();dropStray();setInterval(autoStaff,5000);compact();setInterval(compact,6*36e5);ovenAuto();countAuto();zeroAuto();priceZeroAuto();pxAuto();kitBack();setTimeout(recAsk,4000);barTeamAuto();applyColor();loyalAuto();toneAuto();orderToneAuto();camStart();
+upgrade();upgrade2();upgrade3();upgrade4();upgrade5();upgrade6();upgrade7();upgrade8();upgrade9();upgrade10();upgrade11();upgrade12();upgrade13();upgrade14();upgrade15();upgrade16();upgrade17();upgrade18();upgrade19();upgrade20();upgrade21();upgrade22();upgrade23();upgrade24();upgrade25();upgrade26();upgrade27();upgrade28();upgrade29();upgrade30();upgrade31();upgrade32();upgrade33();upgrade34();upgrade35();upgrade36();upgrade37();upgrade38();dropStray();setInterval(autoStaff,5000);compact();setInterval(compact,6*36e5);ovenAuto();countAuto();zeroAuto();priceZeroAuto();pxAuto();canAuto();setInterval(canAuto,30000);kitBack();setTimeout(recAsk,4000);barTeamAuto();applyColor();loyalAuto();toneAuto();orderToneAuto();camStart();
 tarekAdd();
 // الموبايل على نفس الواي فاي: البرنامج بيبعت البيانات وياخد التعديلات كل 5 ثواني
 let phoneHave=null,phoneBusy=null,phoneApplied=0,phoneAgain=false,phoneFails=0;
@@ -4285,7 +4296,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='236'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='237'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
