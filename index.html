@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v240</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v241</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -2571,6 +2571,7 @@ function grid(){const t=q.trim(),list=D.items.filter(i=>t?(i.name.includes(t)||i
  $('#grid').innerHTML=list.map((i,n)=>`<button class="item" onclick="add(${i.id})"><img src="${imgOf(i)||art(i)}" class="ph" style="object-fit:${imgOf(i)||CATIMG[i.sub]?'cover':'contain'}">${esc(i.name)}<small>${price(i)?m(price(i)):'حدد السعر'}</small>${leftTag(i)}</button>`).join('')}
 function scan(){const i=D.items.find(i=>i.code&&i.code===q.trim());if(i){add(i.id);q='';render()}}
 function add(id){const i=D.items.find(i=>i.id===id),p=price(i);if(!p)return alert('سعر الصنف لسه مش متحدد. حدده من الإعدادات.');
+ const no=staffOver(order,{item:id,qty:nQty});if(no)return alert(no);
  const l=order.lines.find(l=>l.item===id&&l.price===p&&!l.by&&!l.note&&!l.extras?.length);l?l.qty+=nQty:order.lines.push({uid:uid(),item:id,name:i.name,price:p,qty:nQty});nQty=1;$('#nq').value=1;cart()}
 function cart(){const o=order;if(isParkable(o))freeRef=o;dealSync(o);lastOrder=o;if(tableOrder(o))planSave();
  $('#cart').innerHTML=`<div class="row"><b style="margin-inline-end:auto">السلة</b><button onclick="order=null;render()">إغلاق</button></div>
@@ -2581,6 +2582,7 @@ function cart(){const o=order;if(isParkable(o))freeRef=o;dealSync(o);lastOrder=o
  ${custBtn(o)}
  <div class="row"><button onclick="discount()">خصم</button>${o.type==='دليفري'?'<button onclick="fee()">رسوم توصيل</button>':''}</div>
  <div class="tot big"><span>الإجمالي</span><span>${m(total(o))}</span></div>
+ ${o.type==='استاف'&&o.who&&o.status!=='paid'?(()=>{const u=staffGot(o.who,o),mx=maxFree(o.who);return`<div style="font-weight:700;font-size:14px">أخد النهارده قبل الطلب ده: قهوة ${u.coffee} من ${mx.coffee} • شاي ${u.tea} من ${mx.tea}</div>`})():''}
  ${o.type==='استاف'&&o.status!=='paid'?`<div class="tot" style="color:#b91c1c;font-weight:900"><span>على ${esc(o.who)}${staffDisc(o.who)?' (بعد خصم '+staffDisc(o.who)+'%)':''}</span><span>${m(staffCalc(o).due)}</span></div>`:''}
  <div class="row">${o.type==='صالة'?'<button class="g" onclick="hold()">حفظ على الطاولة</button><button onclick="check()">طباعة الشيك</button><button onclick="moveDlg(-1)">نقل الترابيزة</button>':''}${(o.type==='صالة'||o.type==='تيك أواي')&&!o.src&&o.status!=='paid'?'<button class="g" onclick="coinsDlg()">💰 الدفع بالكوينز</button>':''}${o.status==='open'?'<button onclick="voidDlg()" style="background:#b91c1c;color:#fff;border-color:#b91c1c">مرتجع</button><button onclick="cancel()">إلغاء الفاتورة</button>':''}</div>
  <button class="p big" onclick="pay()">${o.type==='ضيافة'||o.type==='استاف'?'تسجيل':'الدفع'}</button>`}
@@ -2631,7 +2633,7 @@ function setNote(n,t){order.lines[n].note=t;close();cart()}
 function pickNote(b){b.classList.toggle('on')}
 function customNote(n){const t=$('#nn').value.trim(),on=[...document.querySelectorAll('#dlg .nt.on')].map(b=>b.dataset.t);if(t&&$('#ns').checked&&!D.notes.includes(t)){D.notes.push(t);save()}setNote(n,[...on,...(t?[t]:[])].join('، '))}
 function saveNotes(){D.notes=[...new Set($('#nl').value.split('\n').map(t=>t.trim()).filter(Boolean))];save();alert('تم الحفظ')}
-async function qty(n,d){const l=order.lines[n];if(l.ps&&d>0)return;const cut=()=>{if(d<0&&(l.bar||0)>l.qty+d){barCut(l.uid,1);l.bar--}};if(d<0&&order.id&&l.qty<=savedQty(l)){if(!await pinOk())return;log(`حذف ${l.name} من فاتورة ${order.id}`);cut();l.qty--;if(l.sent>l.qty)l.sent=l.qty;if(!l.qty)order.lines.splice(n,1);persist('open');return cart()}cut();l.qty+=d;if(!l.qty)order.lines.splice(n,1);cart()}
+async function qty(n,d){const l=order.lines[n];if(l.ps&&d>0)return;const no=d>0&&staffOver(order,{item:l.item,qty:d});if(no)return alert(no);const cut=()=>{if(d<0&&(l.bar||0)>l.qty+d){barCut(l.uid,1);l.bar--}};if(d<0&&order.id&&l.qty<=savedQty(l)){if(!await pinOk())return;log(`حذف ${l.name} من فاتورة ${order.id}`);cut();l.qty--;if(l.sent>l.qty)l.sent=l.qty;if(!l.qty)order.lines.splice(n,1);persist('open');return cart()}cut();l.qty+=d;if(!l.qty)order.lines.splice(n,1);cart()}
 async function discount(){if(!await pinOk())return;const v=await askText('قيمة الخصم بالجنيه',order.disc||'');if(v===null)return;order.disc=Math.min(sub(order),Math.max(0,+v||0));delete order.gift;log(`خصم ${order.disc} على طلب ${order.id||'جديد'}`);cart()}
 async function fee(){const v=await askText('رسوم التوصيل',order.fee||'');if(v!==null){order.fee=Math.max(0,+v||0);cart()}}
 // حفظ تلقائي للترابيزة بعد 3 ثواني. طلب التحضير بيتطبع لما يدوس حفظ أو يسيب الفاتورة
@@ -2751,7 +2753,7 @@ function check(){if(order.ps)return alert('وقف العداد الأول');if(!
 async function cancel(){if(!await pinOk())return;const why=await askText('سبب الإلغاء');if(!why)return;log(`إلغاء فاتورة ${order.id} (${total(order)} ج): ${why}`);if(order.id){const all=order.lines.map(l=>[l,l.qty]);retSlip(order,all,why,'إلغاء شيك');stationReturn(order,all,why,true)}persist('cancelled');order=null;render()}
 async function pay(){if(order.ps&&!await psStop())return;if(!order.lines.length)return alert('السلة فاضية');if(noTable())return;
  dealSync(order);if(order.type==='ضيافة')return finish(order.type);
- if(order.type==='استاف'){const c=staffCalc(order);if(c.due>0&&!await askYes('هيتحسب على '+order.who+': '+m(c.due)+'\nنسجل؟'))return;order.free=c.free;order.due=c.due;order.sdisc=c.pct;return finish('استاف',c.due?'استاف - عليه '+m(c.due):'استاف - مسموح')}
+ if(order.type==='استاف'){const no=staffOver(order);if(no)return alert(no);const c=staffCalc(order);if(c.due>0&&!await askYes('هيتحسب على '+order.who+': '+m(c.due)+'\nنسجل؟'))return;order.free=c.free;order.due=c.due;order.sdisc=c.pct;return finish('استاف',c.due?'استاف - عليه '+m(c.due):'استاف - مسموح')}
  const ways=order.src||order.type==='طلبات'?['كاش طلبات','فيزا طلبات']:['كاش','فيزا','InstaPay','محفظة'];
  if(order.cust&&custById(order.cust)?.bal>0)ways.push(BALWAY);
  payDlg(total(order),ways,(way,pays)=>{if(sameAmount()&&custCheck(order,way,pays,total(order)))finish(way,null,pays)},!order.gift&&(order.type==='صالة'||order.type==='تيك أواي'))}
@@ -4317,7 +4319,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='240'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='241'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
@@ -4369,9 +4371,14 @@ function shopOrder(c,shop,lines){const ih=IHAB.test(shop)&&ihabName();
 function guestOrder(c,who,lines){const o=Object.assign(blank('ضيافة'),{who,captain:String(c.captain),lines,note:String(c.note||'').trim().slice(0,150),pay:'ضيافة',paidAt:Date.now()}),keep=order;order=o;persist('paid');order=keep;
  const t=lines.map(l=>lname(l)+' ×'+l.qty).join('، ');(D.lastCap=D.lastCap||{})[c.captain]=Date.now();save();log('ضيافة '+who+' (كابتن '+c.captain+'): '+t);toast('ضيافة من '+c.captain+' لـ '+who+': '+t);render();return'اتسجلت ضيافة لـ '+who}
 // طلب الموظف لنفسه من تليفونه: قهوة تركي و2 شاي بس في اليوم
+// المسموح من قهوة وشاي الاستاف واحد، سواء من تليفون الموظف أو من الكاشير
+function staffGot(name,skip){const u=freeUsed(name),today=bday(Date.now());D.orders.forEach(o=>{if(o===skip||(skip?.id&&o.id===skip.id)||o.type!=='استاف'||o.status!=='open'||o.who!==name||bday(o.at)!==today)return;o.lines.forEach(l=>{const k=perkOf(l.item);if(k)u[k]+=l.qty})});return u}
+const perkOf=id=>D.perks.coffee.includes(id)?'coffee':D.perks.tea.includes(id)?'tea':'';
+function staffOver(o,more){if(o.type!=='استاف'||!o.who)return'';const u=staffGot(o.who,o),mx=maxFree(o.who),want={coffee:0,tea:0};[...o.lines,...(more?[more]:[])].forEach(l=>{const k=perkOf(l.item);if(k)want[k]+=l.qty});
+ return['coffee','tea'].some(k=>want[k]&&u[k]+want[k]>mx[k])?`ده أكتر من المسموح لـ ${o.who} النهارده.\nأخد قبل كده: قهوة ${u.coffee} من ${mx.coffee} • شاي ${u.tea} من ${mx.tea}`:''}
 function selfOrder(c,lines){const who=String(c.captain),o=Object.assign(blank('استاف'),{who,lines,note:String(c.note||'').trim().slice(0,150)}),used=freeUsed(who),want={coffee:0,tea:0};
  lines.forEach(l=>{const g=D.perks.coffee.includes(l.item)?'coffee':D.perks.tea.includes(l.item)?'tea':'';if(!g||l.extras.length)throw'الستاف مسموح فيه قهوة تركي وشاي بس';want[g]+=l.qty});
- if(want.coffee+used.coffee>maxFree(who).coffee||want.tea+used.tea>maxFree(who).tea)throw'ده أكتر من المسموح ليك النهارده';
+ if(staffOver(o))throw'ده أكتر من المسموح ليك النهارده';
  const k=staffCalc(o);
  if(k.due>0&&Math.abs(k.due-(Number(c.ok)||0))>.001)throw'هيتحسب عليك '+k.due+' ج';
  o.free=k.free;o.due=k.due;o.sdisc=k.pct;o.pay='استاف';o.paidAt=Date.now();const keep=order;order=o;persist('paid');order=keep;
