@@ -2485,7 +2485,7 @@ function render(){
  parkFree();if(lastOrder&&(view!=='pos'||(lastOrder!==order&&lastOrder.id!==order?.id)||(lastOrder!==order&&!lastOrder.id)))commit(lastOrder);lastOrder=view==='pos'?order:null;
  const tabs=[['pos','نقطة البيع'],['orders','الطلبات'],['open','مفتوحة'],['unpaid','ما اتحصلش'+(uncollected().length?' ('+uncollected().length+')':'')],['staff','استاف'],['att','الحضور'],['cam','📷 الكاميرا'],['drawer','تعاملات نقدية'],['halls','الصالات'],['inv','الإدارة'],['settings','لوحة التحكم']];
  $('#nav').innerHTML=tabs.map(([k,t])=>{const att=view==='staff'&&staffTab==='att',on=k==='att'?att:view===k&&!(k==='staff'&&att),act=k==='sales'?'openSales()':k==='att'?"staffTab='att';staffSel='';go('staff')":k==='staff'?"if(staffTab==='att')staffTab='staff';go('staff')":`go('${k}')`;return`<button class="${on?'on':''}" onclick="${act}">${t}</button>`}).join('');
- $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v227</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
+ $('#head').innerHTML=`<img src="${D.logo||LOGO}" style="background:#fff"><img src="${OWNER}" style="width:62px;height:62px;object-fit:cover;object-position:50% 33%;border-radius:50%"><div class="t"><b style="font-size:22px">ORO CAFE</b> <small>v228</small><div>${D.shift?`الكاشير: ${esc(D.shift.cashier)} • من ${when(D.shift.start)}`:'لا يوجد شيفت مفتوح'}</div></div>
  ${locked()?'':D.shift?'<button class="g" onclick="newOrder()">+ طلب جديد</button><button onclick="refreshNow()">🔄 تحديث</button><button onclick="returnList()">مرتجع</button><button onclick="expense()">المصاريف</button><button onclick="closeShift()">تقفيل شيفت</button><button onclick="authed=false;order=null;render()">قفل</button>':'<button class="g" onclick="openShift()">فتح شيفت</button>'}`;
  if(locked()&&view!=='settings')return lockScreen();
  $('#cart').style.display=view==='pos'&&order?'flex':'none';
@@ -2901,7 +2901,8 @@ const L=k=>D[k]||(D[k]=[]);
 const newId=a=>Math.max(0,...a.map(v=>v.id||0))+1;
 const matById=id=>D.materials.find(a=>a.id===+id);
 const byName=()=>D.shift?.cashier||'المدير';
-const isLow=a=>!a.nc&&a.min>0&&a.qty<=a.min;
+const minOf=a=>{if(a.min>0)return a.min;const u=String(a.unit||'').trim();return /^(قطعة|قطعه|برام|كان|كانز|زجاجة|عدد|علبه|علبة|باكو|باكيت|فتلة|فتله|ورقة|عود|كيس)$/.test(u)?5:/^(جم|جرام|g|G|ملل|مللي)$/.test(u)?1000:/^(كيلو|كجم|لتر)$/.test(u)?1:0};
+const isLow=a=>!a.nc&&a.qty<=minOf(a);
 const stat=(t,v,bad)=>`<div class="st"><small>${t}</small><b${bad?' style="color:#dc2626"':''}>${v}</b></div>`;
 const matOpts=sel=>D.materials.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(a=>`<option value="${a.id}" ${a.id===+sel?'selected':''}>${esc(a.name)} (${esc(a.unit)})</option>`).join('');
 const recipeCost=r=>(r||[]).reduce((t,p)=>t+p.q*(matById(p.m)?.cost||0),0);
@@ -2950,11 +2951,12 @@ function invOver(){const inR=period(),on=o=>inR(o.paidAt||o.at),paid=D.orders.fi
  <div class="row" style="align-items:flex-start">${box('حسب طريقة الدفع',['الطريقة','المبلغ'],Object.entries(ways).map(([k,v])=>[esc(k),m(v)]))}${box('حسب نوع الطلب',['النوع','المبلغ'],Object.entries(types).map(([k,v])=>[esc(k),m(v)]))}</div>`}
 
 // مجموعات الخامات حسب المنيو: تختار «ديزرت» مثلاً فيظهر أصنافه بس
-let invG='';const DPIECE='🍰 قطع الديزرت';
+let invG='';const DPIECE='🍰 قطع الديزرت',BALL='☕ البار كله',KALL='🍳 المطبخ كله';
 function matGroups(){const g={},add=(id,k)=>{const l=g[id]=g[id]||[];if(!l.includes(k))l.push(k)},des=D.items.filter(i=>i.cat==='ديزرت');
  D.items.forEach(i=>(i.recipe||[]).forEach(r=>{add(r.m,i.cat);if(i.sub&&i.sub!==i.cat)add(r.m,i.cat+' › '+i.sub)}));
+ D.items.forEach(i=>{const st=stationOf(i.id);if(st)(i.recipe||[]).forEach(r=>add(r.m,st==='kitchen'?KALL:BALL))});
  D.materials.forEach(a=>{if(/^(قطعة|برام)$/.test(a.unit)&&des.some(i=>norm(i.name)===norm(a.name)||(i.recipe||[]).some(r=>r.m===a.id)))add(a.id,DPIECE);if(!g[a.id])add(a.id,'من غير ريسبي')});return g}
-const groupNames=g=>[...new Set(Object.values(g).flat())].sort((a,b)=>a===DPIECE?-1:b===DPIECE?1:a.localeCompare(b,'ar'));
+const groupNames=g=>[...new Set(Object.values(g).flat())].sort((a,b)=>([DPIECE,BALL,KALL].indexOf(a)+1||9)-([DPIECE,BALL,KALL].indexOf(b)+1||9)||a.localeCompare(b,'ar'));
 const groupOpts=(g,sel)=>'<option value="">كل المجموعات</option>'+groupNames(g).map(k=>`<option ${k===sel?'selected':''}>${esc(k)}</option>`).join('');
 function countFilter(){const q=norm($('#cq_s').value),k=$('#cq_g').value;document.querySelectorAll('#dlg [data-c]').forEach(e=>e.style.display=norm(e.dataset.c).includes(q)&&(!k||e.dataset.g.split('|').includes(k))?'':'none')}
 function invMats(){const M=D.materials,G=matGroups(),today=bday(Date.now()),list=M.filter(a=>(invF==='all'||isLow(a))&&(!invG||G[a.id].includes(invG))).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
@@ -3767,6 +3769,7 @@ function erpData(){const r=r3,who=o=>o.cashier||D.shifts.find(s=>s.id===o.shift)
    exps:D.expenses.filter(e=>e.shift===s.id).map(e=>[e.text,e.v]),moves:D.moves.filter(e=>e.shift===s.id).map(e=>[e.text,e.v])})),
   waste:D.stock.filter(v=>v.type==='waste').slice(-200).reverse().map(v=>({day:day_(v.at),name:v.name,q:-v.q,v:-(v.v||0),text:v.text,by:v.by||''})),
   counts:L('counts').slice(-40).reverse().map(c=>({day:day_(c.at),at:c.at,by:c.by,n:c.lines.length,diff:r2(c.lines.reduce((t,l)=>t+(l.first?0:(l.actual-l.book)*l.cost),0))})),
+  dupNo:D.dupNo||[],
   recipes:D.items.map(i=>({id:i.id,name:i.name,cat:i.cat,sub:i.sub,price:i.price,cost:costKnown(i.recipe)?r2(recipeCost(i.recipe)):null,parts:(i.recipe||[]).map(p=>[p.m,p.q])})),
   invoices:D.orders.filter(o=>o.status==='paid').slice(-500).reverse().map(o=>({id:o.id,day:day_(o.paidAt),at:o.paidAt,type:o.src?'طلبات':o.type,where:o.table||o.who||'',cashier:who(o),total:total(o),pay:payText(o)})),
   voids:D.orders.filter(o=>o.status==='cancelled').slice(-100).reverse().map(o=>({id:o.id,day:day_(o.at),where:o.table||o.who||o.type,total:total(o),cashier:who(o)})),
@@ -3808,6 +3811,10 @@ function erpAct(c){const d=c.data||{},str=v=>String(v??'').trim(),num=(v,msg)=>{
  case'relink':{const a=mat(+d.from),b=mat(+d.to),u=x=>String(x).trim().replace(/^(جرام|g)$/i,'جم').replace(/^كانز$/,'كان').replace(/ه$/,'ة');if(a===b||u(a.unit)!==u(b.unit))throw'الوحدة مختلفة، عدّل الريسبي بإيدك';let n=0;const old=[];
   D.items.forEach(i=>{const p=(i.recipe||[]).find(p=>p.m===a.id);if(!p)return;old.push([i.id,i.recipe.map(x=>({...x}))]);const t=i.recipe.find(x=>x.m===b.id);if(t){t.q+=p.q;i.recipe=i.recipe.filter(x=>x!==p)}else p.m=b.id;n++});
   D.relinkBk=[...(D.relinkBk||[]),{at:Date.now(),from:a.id,to:b.id,old}].slice(-30);save();return done('ربط الريسبي: '+a.name+' ← '+b.name,'اتربط '+n+' صنف')}
+ case'dupNo':{const k=Math.min(+d.a,+d.b)+'-'+Math.max(+d.a,+d.b);D.dupNo=[...new Set([...(D.dupNo||[]),k])];save();return done('مش متكرر','تمام')}
+ case'dupDel':{const a=mat(+d.del),b=mat(+d.keep),u=x=>String(x).trim().replace(/^(جرام|g)$/i,'جم').replace(/^كانز$/,'كان').replace(/ه$/,'ة');if(a===b||u(a.unit)!==u(b.unit))throw'الوحدة مختلفة';if(a.made)throw'ده صنف مصنّع، امسحه من الكاشير';const old=[];
+  [...D.items.map(i=>[i,'recipe']),...D.materials.filter(x=>x.made).map(x=>[x.made,'parts'])].forEach(([o,f])=>{const p=(o[f]||[]).find(p=>p.m===a.id);if(!p)return;old.push([o.id||0,o[f].map(x=>({...x}))]);const t=o[f].find(x=>x.m===b.id);if(t){t.q+=p.q;o[f]=o[f].filter(x=>x!==p)}else p.m=b.id});
+  if(!b.cost&&a.cost)b.cost=a.cost;D.dupBk=[...(D.dupBk||[]),{at:Date.now(),mat:{...a},keep:b.id,old}].slice(-50);D.materials=D.materials.filter(x=>x!==a);save();return done('مسح المتكرر '+a.name+' (فضل '+b.name+')','اتمسح المتكرر')}
  case'mat':{const name=need(d.name,'اكتب اسم الخامة'),unit=need(d.unit,'اكتب الوحدة'),cost=num(d.cost||0),min=num(d.min||0),id=+d.id||0;if(D.materials.some(a=>a.id!==id&&norm(a.name)===norm(name)))throw'فيه خامة بنفس الاسم';
    if(id){Object.assign(mat(id),{name,unit,cost,min})}else{const q=num(d.qty||0),a={id:newId(D.materials),name,unit,qty:0,cost,min};D.materials.push(a);if(q){move_(a,q,'رصيد أول','open');owner()}}return done('خامة '+name,'اتحفظت الخامة')}
  case'move':{const a=mat(d.id),q=pos(d.q,'اكتب الكمية'),t=['in','out','waste'].includes(d.t)?d.t:'in',n=str(d.note);if(t!=='in'&&!n)throw'اكتب السبب';move_(a,t==='in'?q:-q,n||'إضافة',t);owner();return done(({in:'إضافة',out:'صرف',waste:'هالك'})[t]+' '+a.name+' '+q,'اتسجلت الحركة')}
@@ -4245,7 +4252,7 @@ function phoneSync(){if(!helper||winDead)return Promise.resolve(false);if(phoneB
   phoneFails=0;return true}catch(e){if(++phoneFails%12===3)toast('⚠️ الأوردرات مش بتوصل للموبايلات. صوّر الرسالة دي: '+String(e?.message||e).slice(0,150));return false}finally{phoneBusy=null;if(phoneAgain){phoneAgain=false;setTimeout(phoneSync,0)}}})()}
 // كابتن أوردر من الموبايل
 // طباعة الشيك من الموبايل: المالك، واللي في القايمة دي بس من الكباتن
-const APPV='227'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
+const APPV='228'; // لازم يساوي رقم النسخة اللي فوق: لما يتغير الموبايلات بتعمل ريفريش لوحدها
 const printCap=()=>D.printCap||['خالد'];
 // صفحة المتابعة على الموبايل: view بيشوفوها، و fin بيشوفوا كمان حسابات الشيفت
 function floorData(){const min=t=>Math.floor((Date.now()-t)/6e4),row=(o,t)=>({where:o.type==='صالة'?o.table:o.type+(o.who?' - '+o.who:''),who:captainsOf(o)||o.cashier||'',mins:min(t),total:total(o),printed:o.printed?1:0});
